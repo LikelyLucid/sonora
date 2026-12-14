@@ -33,7 +33,26 @@ const TYPEFACE_BATCH: usize = 3;
 /// How tall the line between the text size and the typeface stands, as a share of a small
 /// control.
 const SEPARATOR: f32 = 0.7;
-const ROW_SIZE: &str = "row-size";
+/// The miniature song rows a row-height card previews.
+const PREVIEW_HEIGHT: f32 = 1.7;
+const PREVIEW_ROWS: usize = 3;
+const PREVIEW_PAD: Pixels = px(10.);
+const PREVIEW_GAP: Pixels = px(3.);
+const PREVIEW_ROW_GAP: Pixels = px(5.);
+const PREVIEW_TITLE: Pixels = px(4.);
+const PREVIEW_UNDER: Pixels = px(3.);
+const PREVIEW_TRAIL: Pixels = px(10.);
+const PREVIEW_COMPACT: Pixels = px(14.);
+const PREVIEW_REGULAR: Pixels = px(20.);
+const PREVIEW_SPACIOUS: Pixels = px(26.);
+const PREVIEW_ART_INSET: Pixels = px(4.);
+const PREVIEW_ART_RADIUS: Pixels = px(3.);
+const PREVIEW_BAR_RADIUS: Pixels = px(2.);
+const PREVIEW_UNDER_WIDTH: f32 = 0.42;
+const PREVIEW_ART_OPACITY: f32 = 0.55;
+const PREVIEW_TITLE_OPACITY: f32 = 0.78;
+const PREVIEW_UNDER_OPACITY: f32 = 0.55;
+const PREVIEW_TRAIL_OPACITY: f32 = 0.45;
 
 impl SettingsView {
     /// The Appearance page: the theme, the icons and corners as cards, then how the interface
@@ -45,9 +64,9 @@ impl SettingsView {
                 .rows([Slot::Adaptive, Slot::CommunityThemes]),
             Group::new("settings-icons").cards(Slot::Icons),
             Group::new("settings-corners").cards(Slot::Corners),
+            Group::new("settings-row-size").cards(Slot::RowSize),
             Group::new("settings-group-interface").rows([
                 Slot::Font,
-                Slot::RowSize,
                 Slot::Motion,
                 Slot::Pace,
                 Slot::Panels,
@@ -619,26 +638,29 @@ impl SettingsView {
         slots
     }
 
-    /// How tall table rows stand, one of three heights.
-    pub(super) fn row_size_row(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// One card per row height, each thumbnail a miniature song list in that style.
+    pub(super) fn row_size_cards(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let look = self.look(cx);
         let overrides = self.settings.read(cx).theme_overrides();
 
-        let choices = ui::TabBar::segmented(
-            ROW_SIZE,
-            RowSize::ALL.map(|rows| (rows, rows.label())),
-            look.rows,
-            cx.listener(move |this, rows: &RowSize, _, cx| {
-                let rows = *rows;
-                this.settings
-                    .update(cx, |settings, cx| settings.set_row_size(rows, cx));
-                Theme::set(Look { rows, ..look }, &overrides, cx);
-                cx.notify();
-            }),
-        )
-        .flex_none();
-
-        Row::tabs(t!("settings-row-size"), choices).into_any_element()
+        grid(RowSize::ALL.len() as u16, window, cx)
+            .children(RowSize::ALL.into_iter().enumerate().map(|(place, rows)| {
+                let overrides = overrides.clone();
+                OptionCard::new(rows.id())
+                    .choice(rows.label(), look.rows == rows, place, RowSize::ALL.len())
+                    .thumb_height(cx.theme().metrics.list_row * PREVIEW_HEIGHT)
+                    .thumb(row_size_preview(rows, cx))
+                    .label(rows.label())
+                    .detail(rows.detail())
+                    .selected(look.rows == rows)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.settings
+                            .update(cx, |settings, cx| settings.set_row_size(rows, cx));
+                        Theme::set(Look { rows, ..look }, &overrides, cx);
+                        cx.notify();
+                    }))
+            }))
+            .into_any_element()
     }
 
     /// The way into the customize page, where the bars are arranged.
@@ -813,6 +835,73 @@ fn corner(rounding: Rounding, cx: &App) -> Div {
             .border_color(theme.muted_foreground)
             .bg(theme.secondary),
     )
+}
+
+/// A miniature song list showing how `rows` stacks its lines and whether it draws artwork.
+fn row_size_preview(rows: RowSize, cx: &App) -> Div {
+    let theme = *cx.theme();
+    let row_height = match rows {
+        RowSize::Compact | RowSize::CompactNoArt => PREVIEW_COMPACT,
+        RowSize::Regular => PREVIEW_REGULAR,
+        RowSize::Spacious => PREVIEW_SPACIOUS,
+    };
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .justify_center()
+        .gap(PREVIEW_GAP)
+        .px(PREVIEW_PAD)
+        .children((0..PREVIEW_ROWS).map(|row| {
+            let title = match row {
+                0 => 0.72,
+                1 => 0.5,
+                _ => 0.64,
+            };
+            let art = rows.shows_art().then(|| {
+                div()
+                    .size(row_height - PREVIEW_ART_INSET)
+                    .flex_none()
+                    .rounded(PREVIEW_ART_RADIUS)
+                    .bg(theme.muted_foreground.opacity(PREVIEW_ART_OPACITY))
+            });
+            div()
+                .flex()
+                .items_center()
+                .gap(PREVIEW_ROW_GAP)
+                .h(row_height)
+                .when_some(art, |line, art| line.child(art))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .gap(PREVIEW_GAP)
+                        .child(
+                            div()
+                                .h(PREVIEW_TITLE)
+                                .w(relative(title))
+                                .rounded(PREVIEW_BAR_RADIUS)
+                                .bg(theme.foreground.opacity(PREVIEW_TITLE_OPACITY)),
+                        )
+                        .when(rows.stacks(), |stack| {
+                            stack.child(
+                                div()
+                                    .h(PREVIEW_UNDER)
+                                    .w(relative(PREVIEW_UNDER_WIDTH))
+                                    .rounded(PREVIEW_BAR_RADIUS)
+                                    .bg(theme.muted_foreground.opacity(PREVIEW_UNDER_OPACITY)),
+                            )
+                        }),
+                )
+                .child(
+                    div()
+                        .h(PREVIEW_UNDER)
+                        .w(PREVIEW_TRAIL)
+                        .rounded(PREVIEW_BAR_RADIUS)
+                        .bg(theme.muted_foreground.opacity(PREVIEW_TRAIL_OPACITY)),
+                )
+        }))
 }
 
 /// `content` in the middle of a thumbnail.

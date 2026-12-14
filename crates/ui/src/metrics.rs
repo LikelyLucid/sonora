@@ -92,6 +92,16 @@ impl RowSize {
         }
     }
 
+    /// A short explanation of the row's height and artwork, shown under its label on a card.
+    pub fn detail(self) -> SharedString {
+        match self {
+            Self::Compact => t!("row-size-compact-detail"),
+            Self::CompactNoArt => t!("row-size-compact-no-art-detail"),
+            Self::Regular => t!("row-size-regular-detail"),
+            Self::Spacious => t!("row-size-spacious-detail"),
+        }
+    }
+
     /// Reads a saved id, keeping the regular height for a missing or unknown one.
     pub fn from_id(id: &str) -> Self {
         match id {
@@ -111,7 +121,7 @@ impl RowSize {
     }
 
     /// Whether rows of this size stack a second line under the title.
-    fn stacks(self) -> bool {
+    pub fn stacks(self) -> bool {
         !matches!(self, Self::Compact | Self::CompactNoArt)
     }
 
