@@ -571,13 +571,13 @@ corners-round = Round
 
 # row height
 row-size-compact = Compact
-row-size-compact-detail = One line, with album art
+row-size-compact-detail = One line, with art
 row-size-compact-no-art = Compact, no art
-row-size-compact-no-art-detail = One line, no track art
+row-size-compact-no-art-detail = One line, no art
 row-size-regular = Regular
-row-size-regular-detail = Roomier, with album art
+row-size-regular-detail = Roomier, with art
 row-size-spacious = Spacious
-row-size-spacious-detail = Tallest, with album art
+row-size-spacious-detail = Tallest, with art
 
 # motion
 motion-system = System
