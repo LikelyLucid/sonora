@@ -527,7 +527,7 @@ struct Appearance {
     ambient_motion: bool,
     icons: String,
     rounding: String,
-    /// How tall table rows stand, by its id. See `RowSize`.
+    /// How tall table rows stand and whether song lists show track art, by its id. See `RowSize`.
     row_size: String,
     /// How wide pages stretch on a wide window, by its id. See `PageWidth`.
     page_width: String,

@@ -185,7 +185,7 @@ settings-provider-detail = The provider Sonora opens on launch
 settings-provider-last-used = Last used
 settings-provider-account = { $provider } · { $account }
 settings-row-size = Row height
-settings-row-size-detail = How tall the rows of song lists stand
+settings-row-size-detail = How tall the rows of song lists stand and whether they show album art
 settings-panels-detail = Arrange the title bar, the sidebar and the player bar
 settings-language = Language
 settings-language-detail = The language Sonora uses across the interface
@@ -571,6 +571,7 @@ corners-round = Round
 
 # row height
 row-size-compact = Compact
+row-size-compact-no-art = Compact, no art
 row-size-regular = Regular
 row-size-spacious = Spacious
 

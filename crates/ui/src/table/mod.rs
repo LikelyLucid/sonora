@@ -441,6 +441,9 @@ pub struct TableDelegate<S: TableSource> {
     /// Whether the columns were laid out for rows with room for a second line, so a change of
     /// row height lays them out again.
     stacks: bool,
+    /// Whether song lists last drew track artwork, so switching to the no-art preset refills and
+    /// lays out the columns again.
+    table_art: bool,
     selected: Option<usize>,
     anchor: Option<usize>,
     marked: HashSet<usize>,
@@ -489,6 +492,7 @@ impl<S: TableSource> TableDelegate<S> {
             heads,
             measured: None,
             stacks: cx.theme().metrics.stacks,
+            table_art: cx.theme().metrics.table_art,
             selected: None,
             anchor: None,
             marked: HashSet::new(),
@@ -509,9 +513,11 @@ impl<S: TableSource> TableDelegate<S> {
     }
 
     fn measure(&mut self, window: &Window, cx: &App) {
-        let stacks = cx.theme().metrics.stacks;
-        if self.stacks != stacks {
-            self.stacks = stacks;
+        let metrics = cx.theme().metrics;
+        if self.stacks != metrics.stacks || self.table_art != metrics.table_art {
+            self.stacks = metrics.stacks;
+            self.table_art = metrics.table_art;
+            self.refill(cx);
             self.relayout(cx);
         }
         let stamp = (

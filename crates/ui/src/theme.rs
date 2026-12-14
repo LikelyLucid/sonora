@@ -130,7 +130,7 @@ pub struct Look {
     pub kind: ThemeKind,
     pub rounding: Rounding,
     pub font: f32,
-    /// How tall table rows stand.
+    /// How tall table rows stand and whether song lists show track art.
     pub rows: RowSize,
     pub transparent: bool,
     pub transparency: f32,

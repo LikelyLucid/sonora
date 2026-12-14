@@ -917,6 +917,21 @@ mod tests {
     }
 
     #[test]
+    fn blank_columns_are_dropped() {
+        let mut blank = vec![false; SPECS.len()];
+        let cover = SPECS
+            .iter()
+            .position(|spec| spec.key == "cover")
+            .expect("cover column");
+        blank[cover] = true;
+
+        let columns = resolve(SPECS, px(1000.), metrics(), &Layout::default(), &[], &blank);
+
+        assert!(!keys(&columns).contains(&"cover"));
+        assert!((total(&columns) - px(998.)).abs() < px(0.5));
+    }
+
+    #[test]
     fn hiding_everything_keeps_one_column() {
         let layout = Layout {
             hidden: SPECS.iter().map(|spec| spec.key.to_owned()).collect(),

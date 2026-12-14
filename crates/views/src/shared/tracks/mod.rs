@@ -785,7 +785,7 @@ impl TrackSource {
     /// them once it folded its artist column, unless they are the artist whose page it is.
     fn names_artists(&self, cell: &Cell<TrackField>, track: &Track, cx: &App) -> bool {
         let shown = match self.album.is_some() {
-            true => true,
+            true => cx.theme().metrics.table_art,
             false => cell.carries == Some(TrackField::Artists),
         };
         shown && !track.artists.is_empty() && !self.credits_page_artists(track, cx)
@@ -938,6 +938,9 @@ impl TableSource for TrackSource {
             return false;
         }
         if field == TrackField::Random {
+            return false;
+        }
+        if field == TrackField::Cover && !self.stations && !cx.theme().metrics.table_art {
             return false;
         }
         if field == TrackField::LikedAt {
@@ -1200,10 +1203,11 @@ impl TableSource for TrackSource {
 
     /// A track list keeps one row height whether or not its artists sit under the titles, so
     /// turning the artist column on or narrowing the window never resizes the rows. Compact rows
-    /// keep the artists in their column and stand one line tall, except on an album page, which
-    /// has no artist column and names a guest artist under the title.
+    /// keep the artists in their column and stand one line tall, except on an album page with
+    /// artwork, which has no artist column and names a guest artist under the title. Text-only
+    /// compact rows stay one line everywhere, album pages included.
     fn tall(&self, metrics: &Metrics) -> bool {
-        metrics.stacks || self.album.is_some()
+        metrics.stacks || (self.album.is_some() && metrics.table_art)
     }
 
     fn context_menu(&self, rows: &[usize], visible: &[TrackField], cx: &App) -> Option<Menu> {

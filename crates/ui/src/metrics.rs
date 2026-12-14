@@ -59,17 +59,25 @@ impl Rounding {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RowSize {
     Compact,
+    /// Compact one-line rows whose song lists leave out each track's artwork.
+    CompactNoArt,
     #[default]
     Regular,
     Spacious,
 }
 
 impl RowSize {
-    pub const ALL: [Self; 3] = [Self::Compact, Self::Regular, Self::Spacious];
+    pub const ALL: [Self; 4] = [
+        Self::Compact,
+        Self::CompactNoArt,
+        Self::Regular,
+        Self::Spacious,
+    ];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::Compact => "compact",
+            Self::CompactNoArt => "compact-no-art",
             Self::Regular => "regular",
             Self::Spacious => "spacious",
         }
@@ -78,6 +86,7 @@ impl RowSize {
     pub fn label(self) -> SharedString {
         match self {
             Self::Compact => t!("row-size-compact"),
+            Self::CompactNoArt => t!("row-size-compact-no-art"),
             Self::Regular => t!("row-size-regular"),
             Self::Spacious => t!("row-size-spacious"),
         }
@@ -87,6 +96,7 @@ impl RowSize {
     pub fn from_id(id: &str) -> Self {
         match id {
             "compact" => Self::Compact,
+            "compact-no-art" => Self::CompactNoArt,
             "spacious" => Self::Spacious,
             _ => Self::Regular,
         }
@@ -94,10 +104,21 @@ impl RowSize {
 
     fn scale(self) -> f32 {
         match self {
-            Self::Compact => 1.,
+            Self::Compact | Self::CompactNoArt => 1.,
             Self::Regular => 1.1,
             Self::Spacious => 1.2,
         }
+    }
+
+    /// Whether rows of this size stack a second line under the title.
+    fn stacks(self) -> bool {
+        !matches!(self, Self::Compact | Self::CompactNoArt)
+    }
+
+    /// Whether song lists draw each track's artwork. Only the compact no-art preset turns it
+    /// off, keeping rows as text alone.
+    pub fn shows_art(self) -> bool {
+        self != Self::CompactNoArt
     }
 }
 
@@ -113,6 +134,9 @@ pub struct Metrics {
     /// Whether table rows leave room for a second line under the title. Compact rows do not, so
     /// a table keeps a folding column as an ordinary one instead.
     pub stacks: bool,
+    /// Whether song lists draw each track's cover. The compact no-art preset leaves the cover
+    /// out so rows carry text alone, while playlist, album and station covers stay where they are.
+    pub table_art: bool,
     pub header: Pixels,
     pub pad: Pixels,
     pub inset: Pixels,
@@ -150,7 +174,8 @@ impl Metrics {
             table_row: zoom(42. * rows.scale()),
             table_stack: zoom(47. * rows.scale()),
             table_thumb: zoom(36.),
-            stacks: rows != RowSize::Compact,
+            stacks: rows.stacks(),
+            table_art: rows.shows_art(),
             header: px((row / px(1.) * HEADER).round()),
             pad: px(8.),
             inset: px(24.),
@@ -234,4 +259,34 @@ pub fn text_width(text: impl Into<SharedString>, window: &Window) -> Pixels {
 pub fn tucked(radius: Pixels, window: &Window) -> Pixels {
     let inset = window.pixel_snap(window.rem_size() * INSET) + window.pixel_snap(BORDER);
     (radius - inset).max(Pixels::ZERO)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compact_no_art_rows_keep_compact_height_without_artwork() {
+        let compact = Metrics::new(px(14.), RowSize::Compact);
+        let plain = Metrics::new(px(14.), RowSize::CompactNoArt);
+        let regular = Metrics::new(px(14.), RowSize::Regular);
+
+        assert!(!plain.stacks);
+        assert!(!plain.table_art);
+        assert!(!compact.stacks);
+        assert!(compact.table_art);
+        assert!(regular.stacks);
+        assert!(regular.table_art);
+        assert_eq!(plain.table_row, compact.table_row);
+        assert_eq!(plain.table_stack, compact.table_stack);
+        assert_eq!(plain.table_thumb, compact.table_thumb);
+    }
+
+    #[test]
+    fn row_size_ids_round_trip_and_unknown_ids_fall_back_to_regular() {
+        for size in RowSize::ALL {
+            assert_eq!(RowSize::from_id(size.id()), size);
+        }
+        assert_eq!(RowSize::from_id("unknown"), RowSize::Regular);
+    }
 }
