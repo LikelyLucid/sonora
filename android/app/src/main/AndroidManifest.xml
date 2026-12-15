@@ -23,6 +23,7 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density"
             android:exported="true"
             android:launchMode="singleTask"
+            android:resizeableActivity="true"
             android:screenOrientation="unspecified"
             android:theme="@style/SonoraTheme"
             android:windowSoftInputMode="adjustResize">

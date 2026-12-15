@@ -12,6 +12,24 @@ smaller page margins and covers, less space above collection headers and a talle
 toolbar. First launch selects Songs, dark mode and **Compact, no art**. Change
 row style in **Settings → Appearance → Row height**.
 
+## Touch and window sizes
+
+Tap a song once to play it. Swiping the table scrolls it. Track rows have at
+least 48 dp of height, including in Compact, no art. A mouse keeps the desktop
+selection and double-click behavior.
+
+Navigation follows the available width after system insets and any open side
+panel. Below 600 dp the sidebar opens over the page. From 600 dp it can appear
+as an icon rail, and from 840 dp it expands when the content still fits. The
+sidebar toggle and saved rail preference still apply. A wide library can show
+track metadata and additional player controls.
+
+AndroidX WindowManager reports folding features. A flat, continuous display
+uses the full available area. When a hinge separates the screen, the app uses
+the larger unobstructed pane (the left or top pane on a tie). This keeps each
+track and the player together. The other pane stays empty. The layout updates
+when a fold, rotation, window resize or density change arrives.
+
 ## Build and run
 
 Install JDK 17, Android SDK platform 34 and build tools 34, NDK 27, libclang,

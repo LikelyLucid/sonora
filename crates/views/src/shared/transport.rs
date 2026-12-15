@@ -110,11 +110,13 @@ struct Waiting {
 }
 
 impl RenderOnce for Transport {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let (playback, big) = (&self.playback, self.big);
         let frosted = big && ambient::shown(cx);
         let waiting = waiting(cx);
-        let modes = big || !cfg!(target_os = "android");
+        let modes = big
+            || !cfg!(target_os = "android")
+            || crate::chrome::Chrome::window_room(window).fits(ui::Room::Wide);
 
         div()
             .flex()

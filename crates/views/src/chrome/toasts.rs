@@ -651,7 +651,7 @@ impl Render for ToastStack {
             return div();
         }
         let footing = self.footing(cx);
-        let viewport = window.viewport_size().width;
+        let viewport = crate::chrome::Chrome::width(window);
         let (left, width) = footing.span.unwrap_or((Pixels::ZERO, viewport));
         let stand = match self.stand.take() {
             Some(stand) if stand.viewport == viewport && !stand.fresh => stand,

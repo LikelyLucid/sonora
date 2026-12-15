@@ -177,7 +177,12 @@ impl Metrics {
         let text = base / px(1.);
         let zoom = |design: f32| px((design * text / DESIGN).round());
         let roomy = |step: f32, lines: f32| px(step.max((text * lines).round()));
-        let row = roomy(42., 2.4);
+        let touch = cfg!(target_os = "android");
+        let row = roomy(if touch { 48. } else { 42. }, 2.4);
+        let table = |height| {
+            let scaled = zoom(height * rows.scale());
+            if touch { scaled.max(px(48.)) } else { scaled }
+        };
         // Leave more room for tracks on phones while keeping the toolbar easy to tap.
         let (inset, cover, title_bar) = if cfg!(target_os = "android") {
             (16., 96., 48.)
@@ -187,17 +192,17 @@ impl Metrics {
 
         Self {
             row,
-            table_row: zoom(42. * rows.scale()),
-            table_stack: zoom(47. * rows.scale()),
+            table_row: table(42.),
+            table_stack: table(47.),
             table_thumb: zoom(36.),
             stacks: rows.stacks(),
             table_art: rows.shows_art(),
             header: px((row / px(1.) * HEADER).round()),
             pad: px(8.),
             inset: px(inset),
-            control: roomy(32., 2.),
-            control_small: roomy(26., 1.7),
-            field: roomy(36., 2.6),
+            control: roomy(if touch { 44. } else { 32. }, 2.),
+            control_small: roomy(if touch { 36. } else { 26. }, 1.7),
+            field: roomy(if touch { 48. } else { 36. }, 2.6),
             title_bar: roomy(title_bar, 2.4),
             player_bar: roomy(76., 5.),
             list_row: roomy(52., 3.2),

@@ -101,9 +101,9 @@ impl Workspace {
         // Rebuild the workspace only when the phone player enters or leaves, not on each tick.
         #[cfg(target_os = "android")]
         {
-            let mut visible = playback.read(cx).shown_track(cx).is_some();
+            let mut visible = playback.read(cx).has_shown_track(cx);
             cx.observe(&playback, move |_, playback, cx| {
-                let shown = playback.read(cx).shown_track(cx).is_some();
+                let shown = playback.read(cx).has_shown_track(cx);
                 if shown != visible {
                     visible = shown;
                     cx.notify();
@@ -149,7 +149,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (Pixels, Pixels) {
-        let viewport = window.viewport_size().width;
+        let viewport = crate::chrome::Chrome::width(window);
         let held = self.player_bar.read(cx).held();
         let shown = match (held, self.island_at) {
             (true, Some((left, width))) => {
@@ -189,6 +189,12 @@ impl Workspace {
 
     pub fn focus_handle(&self) -> FocusHandle {
         self.focus.clone()
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn drawer_open(&self, cx: &App) -> bool {
+        let sidebar = self.sidebar.read(cx);
+        sidebar.overlays() && sidebar.is_open()
     }
 
     pub fn toggle_sidebar(&self, cx: &mut Context<Self>) {
@@ -324,11 +330,7 @@ impl Render for Workspace {
         Chrome::publish((left, left_target), (right, right_target), reserved, cx);
         let covered = self.sidebar_right.read(cx).covers_content(window);
         let show_player = !cfg!(target_os = "android")
-            || Sonora::global(cx)
-                .playback
-                .read(cx)
-                .shown_track(cx)
-                .is_some();
+            || Sonora::global(cx).playback.read(cx).has_shown_track(cx);
         let bar_height = if show_player {
             PlayerBar::height(window, cx)
         } else {
@@ -424,7 +426,7 @@ impl Render for Workspace {
         // it as a sidebar comes and goes, and reaches over a sidebar only when the sheet is too
         // narrow for it. One centred on the window takes the whole window for its sheet. A bar
         // runs along the window's whole foot.
-        let viewport = window.viewport_size().width;
+        let viewport = crate::chrome::Chrome::width(window);
         let island = floating.then(|| {
             let page = self.settings.read(cx).player_bar_island_page();
             let (sheet, width) = match page {

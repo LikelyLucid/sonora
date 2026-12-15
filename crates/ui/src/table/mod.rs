@@ -2719,6 +2719,14 @@ impl<S: TableSource> TableState<S> {
                 MouseButton::Left,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                     window.focus(&this.focus.clone(), cx);
+                    // GPUI synthesizes this press only after the gesture has resolved
+                    // to a tap. A pan never reaches it, and a mouse still selects rows.
+                    if window.last_input_was_touch() {
+                        this.held_pick = None;
+                        cx.emit(TableEvent::Activated(display));
+                        cx.stop_propagation();
+                        return;
+                    }
                     let wider = this.delegate.marked.len() > 1 && this.delegate.holds(row);
                     this.held_pick = (draggable && wider).then_some(row);
                     if this.held_pick.is_none() {
@@ -3785,6 +3793,42 @@ mod tests {
                         }),
                 )
         }
+    }
+
+    #[gpui::test]
+    async fn a_tap_activates_one_row_but_a_pan_and_a_mouse_press_do_not(cx: &mut TestAppContext) {
+        use gpui::{TouchEvent, TouchId, TouchPhase};
+
+        let (view, _, cx, row, head) = table(cx);
+        let activated = Rc::new(RefCell::new(Vec::new()));
+        let kept = activated.clone();
+        let _sub = cx.update(|_, cx| {
+            cx.subscribe(&view, move |_, event: &TableEvent, _| {
+                if let TableEvent::Activated(index) | TableEvent::DoubleClicked(index) = event {
+                    kept.borrow_mut().push(*index);
+                }
+            })
+        });
+        let first = point(px(40.), head + row / 2.);
+        let second = point(first.x, first.y + row);
+        cx.simulate_mouse_down(first, MouseButton::Left, Modifiers::default());
+        cx.simulate_mouse_up(first, MouseButton::Left, Modifiers::default());
+        assert!(activated.borrow().is_empty());
+        let mut touch = |id, phase, position| {
+            cx.simulate_event(TouchEvent {
+                id: TouchId(id),
+                phase,
+                position,
+                predicted_position: None,
+                force: None,
+            });
+        };
+        touch(1, TouchPhase::Started, second);
+        touch(1, TouchPhase::Ended, second);
+        touch(2, TouchPhase::Started, second);
+        touch(2, TouchPhase::Moved, first);
+        touch(2, TouchPhase::Ended, first);
+        assert_eq!(&*activated.borrow(), &[1]);
     }
 
     #[gpui::test]

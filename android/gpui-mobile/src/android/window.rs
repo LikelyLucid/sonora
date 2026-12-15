@@ -685,6 +685,17 @@ impl AndroidWindow {
         // seamlessly via init_window().
     }
 
+    /// A fold can change density without changing the surface dimensions.
+    pub fn update_density(&self, scale: f32) {
+        let mut state = self.state.lock();
+        if scale <= 0.0 || state.scale_factor == scale {
+            return;
+        }
+        state.scale_factor = scale;
+        drop(state);
+        self.notify_resize();
+    }
+
     /// Called when `APP_CMD_WINDOW_RESIZED` fires.
     pub fn handle_resize(&self) {
         let (new_w, new_h, scale) = {

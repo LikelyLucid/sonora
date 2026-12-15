@@ -242,13 +242,13 @@ impl SidebarResize {
 }
 
 pub(crate) fn cap(min: Pixels, max: Pixels, keep: Pixels, window: &Window) -> Pixels {
-    let room = window.viewport_size().width - keep;
+    let room = Chrome::width(window) - keep;
     max.min(room.max(min))
 }
 
 /// The content area a window leaves between sidebars `left` and `right` wide.
 fn content_beside(left: Pixels, right: Pixels, window: &Window) -> Pixels {
-    (window.viewport_size().width - left - right).max(MIN_CONTENT)
+    (Chrome::width(window) - left - right).max(MIN_CONTENT)
 }
 
 /// The width a page takes out of a content area of `content` under the chosen page width.
@@ -533,9 +533,18 @@ impl Chrome {
         }
     }
 
+    /// The width actually available inside the root, including after a fold or rotation.
+    pub fn width(window: &Window) -> Pixels {
+        if cfg!(target_os = "android") {
+            window.fully_visible_bounds().size.width
+        } else {
+            window.viewport_size().width
+        }
+    }
+
     /// Classifies chrome that spans the whole window, including the space under sidebars.
     pub fn window_room(window: &Window) -> Room {
-        Room::of(window.viewport_size().width)
+        Room::of(Chrome::width(window))
     }
 }
 

@@ -765,6 +765,7 @@ pub fn run_event_loop(app: &AndroidApp) {
                         }
 
                         // Trigger GPUI resize so layout adapts to new dimensions.
+                        existing.update_density(scale_factor);
                         existing.handle_resize();
 
                         refresh_safe_area(app, &existing);
@@ -793,7 +794,7 @@ pub fn run_event_loop(app: &AndroidApp) {
         }
 
         // 3. WindowResized
-        if WINDOW_RESIZED_PENDING.swap(false, Ordering::Relaxed) {
+        if WINDOW_RESIZED_PENDING.swap(false, Ordering::Acquire) {
             log::debug!("deferred: WindowResized");
             if let Some(platform) = PLATFORM.get() {
                 if let Some(win) = platform.primary_window() {
@@ -810,6 +811,16 @@ pub fn run_event_loop(app: &AndroidApp) {
                 super::frame_source::set_refresh_rate_hz(active_hz);
             }
             if let Some(platform) = PLATFORM.get() {
+                if let Some(surface) = app.native_window() {
+                    platform.update_primary_display(&surface, &app.asset_manager());
+                    if let (Some(win), Some(display)) =
+                        (platform.primary_window(), platform.primary_display())
+                    {
+                        win.update_density(display.scale_factor());
+                        win.handle_resize();
+                        refresh_safe_area(app, &win);
+                    }
+                }
                 platform.notify_keyboard_layout_change();
                 let is_dark = query_night_mode_via_jni();
                 if let Some(win) = platform.primary_window() {
@@ -1103,12 +1114,38 @@ fn query_system_bar_insets() -> Option<(i32, i32, i32, i32)> {
     .ok()
 }
 
+// The activity reports window-local physical coordinates. Only the native loop
+// touches the GPUI window, even when a posture changes without a surface resize.
+static FOLD: parking_lot::Mutex<[i32; 4]> = parking_lot::Mutex::new([0; 4]);
+
+#[unsafe(no_mangle)]
+pub extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeFold(
+    _env: *mut c_void,
+    _class: *mut c_void,
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+) {
+    *FOLD.lock() = [left, top, right, bottom];
+    WINDOW_RESIZED_PENDING.store(true, Ordering::Release);
+    super::frame_source::wake();
+}
+
 /// Recompute the window's safe area from the content rect and the system bars.
 fn refresh_safe_area(app: &AndroidApp, win: &super::window::AndroidWindow) {
     let cr = app.content_rect();
+    let size = win.physical_size();
+    let bars = query_system_bar_insets().unwrap_or_default();
+    let (left, top, right, bottom) = crate::fold::insets(size.width.0, size.height.0, *FOLD.lock());
     win.update_safe_area(
         (cr.left, cr.top, cr.right, cr.bottom),
-        query_system_bar_insets(),
+        Some((
+            left.max(bars.0),
+            top.max(bars.1),
+            right.max(bars.2),
+            bottom.max(bars.3),
+        )),
     );
 }
 

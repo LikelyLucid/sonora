@@ -563,7 +563,7 @@ impl PlayerBar {
 
     /// How wide the row of the bar along the window's foot is inside its padding.
     fn strip_row(window: &Window) -> Pixels {
-        window.viewport_size().width - window.rem_size() * BAR_PAD * 2.
+        crate::chrome::Chrome::width(window) - window.rem_size() * BAR_PAD * 2.
     }
 
     /// The clear space the island keeps around its pill, above and below as on the sheet's
@@ -638,7 +638,7 @@ impl PlayerBar {
     ) -> (Pixels, Pixels) {
         let layout = Self::layout(cx);
         let clear = Self::clear(cx);
-        let viewport = window.viewport_size().width;
+        let viewport = crate::chrome::Chrome::width(window);
         let room = (viewport - clear * 2.).max(Pixels::ZERO);
         let width = (sheet_width - clear * 2.)
             .min(px(ISLAND_MAX))
@@ -662,7 +662,7 @@ impl PlayerBar {
             PlayerBarIsland::Wide => Chrome::window_room(window).fits(Room::Grand),
             PlayerBarIsland::Fits => true,
         };
-        let room = window.viewport_size().width - Self::clear(cx) * 2.;
+        let room = crate::chrome::Chrome::width(window) - Self::clear(cx) * 2.;
         wanted && !Self::stacked(window, layout) && room >= Self::island_least(layout, window, cx)
     }
 
@@ -1117,7 +1117,9 @@ impl Render for PlayerBar {
                     true => pad,
                     false => ui::snapped(Self::island_lead(pill, cx), window),
                 };
-                let span = self.span.unwrap_or_else(|| window.viewport_size().width);
+                let span = self
+                    .span
+                    .unwrap_or_else(|| crate::chrome::Chrome::width(window));
                 let base = base.flex().w_full().h(pill).flex_none().pl(lead).pr(pad);
                 (base, span - clear * 2. - pad - lead)
             }

@@ -75,6 +75,8 @@ val verifier = lock.indexOf("name = \"rustls-platform-verifier-android\"")
 check(verifier >= 0) { "Missing rustls-platform-verifier-android in Cargo.lock" }
 val verifierVersion = lock[verifier + 1].substringAfter('"').substringBefore('"')
 dependencies {
+    implementation("androidx.core:core:1.12.0")
+    implementation("androidx.window:window-java:1.2.0")
     implementation("org.rustls:rustls-platform-verifier:$verifierVersion")
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.1.21")
 }

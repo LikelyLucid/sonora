@@ -394,3 +394,6 @@ pub fn current_platform(_headless: bool) -> ! {
          `target_os = \"ios\"` or `target_os = \"android\"`."
     );
 }
+
+#[cfg(any(target_os = "android", test))]
+mod fold;

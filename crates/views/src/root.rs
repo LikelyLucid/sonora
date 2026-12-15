@@ -1879,6 +1879,30 @@ impl Render for Root {
                     ),
             )
             .when(!show_sign_in, |this| this.child(shell));
+        // The Android platform maps Back to Escape. Give focused controls first
+        // refusal, then close the drawer or walk history before leaving the app.
+        #[cfg(target_os = "android")]
+        let root = root.on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+            if event.keystroke.key != "escape" || this.signing_in {
+                return;
+            }
+            if window
+                .context_stack()
+                .iter()
+                .any(|context| context.contains(INPUT_CONTEXT))
+            {
+                this.dismiss(window, cx);
+            } else if matches!(this.view, RootView::Workspace)
+                && this.shells.workspace.read(cx).drawer_open(cx)
+            {
+                this.toggle_sidebar(cx);
+            } else if router::trail(cx).read(cx).can_go_back() {
+                back(cx);
+            } else {
+                return;
+            }
+            cx.stop_propagation();
+        }));
         // A closed menu or dialog fades out here, over everything else in the window.
         let root = root.child(ui::lingers());
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]

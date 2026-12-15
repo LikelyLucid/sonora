@@ -521,13 +521,13 @@ impl FullscreenView {
     /// bar along the bottom where the player bar has it, so there the bar's only flies to and
     /// from the artwork tab.
     pub(crate) fn cover_flies(&self, window: &Window) -> bool {
-        Room::of(window.viewport_size().width).fits(Room::Wide) || self.panel.is_none()
+        Room::of(crate::chrome::Chrome::width(window)).fits(Room::Wide) || self.panel.is_none()
     }
 
     /// Whether the bar along the bottom gives its cover's place to the title, which it does
     /// below `Room::Wide` on the artwork tab, where the big cover shows the same art.
     pub(crate) fn tucks_cover(&self, window: &Window) -> bool {
-        !Room::of(window.viewport_size().width).fits(Room::Wide) && self.panel.is_none()
+        !Room::of(crate::chrome::Chrome::width(window)).fits(Room::Wide) && self.panel.is_none()
     }
 
     /// How much of its place beside the title the bar's cover keeps, given how much of the tab
@@ -1594,7 +1594,7 @@ impl Shell for FullscreenView {
     /// spans the toasts with a surface of its own.
     fn footing(&self, window: &Window, cx: &App) -> Footing {
         let metrics = cx.theme().metrics;
-        let viewport = window.viewport_size().width;
+        let viewport = crate::chrome::Chrome::width(window);
         if !Room::of(viewport).fits(Room::Wide) {
             return Footing::open(
                 PlayerBar::strip_height(window, cx) + px(PILL_LIFT) + Self::pill_height(cx),

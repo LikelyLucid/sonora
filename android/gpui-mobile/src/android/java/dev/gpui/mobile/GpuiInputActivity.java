@@ -17,10 +17,52 @@ import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputConnectionWrapper;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.graphics.Rect;
+import androidx.core.util.Consumer;
+import androidx.window.java.layout.WindowInfoTrackerCallbackAdapter;
+import androidx.window.layout.DisplayFeature;
+import androidx.window.layout.FoldingFeature;
+import androidx.window.layout.WindowInfoTracker;
+import androidx.window.layout.WindowLayoutInfo;
 
 /** NativeActivity with a UI-thread InputConnection for multistage IMEs. */
 public class GpuiInputActivity extends NativeActivity {
     private InputProxy input;
+    private WindowInfoTrackerCallbackAdapter tracker;
+
+    // A continuous, flat inner display can use the full window. A separating hinge
+    // or a tabletop fold must never run through a row or the transport.
+    private final Consumer<WindowLayoutInfo> layoutListener = layout -> {
+        for (DisplayFeature feature : layout.getDisplayFeatures()) {
+            if (feature instanceof FoldingFeature && ((FoldingFeature) feature).isSeparating()) {
+                Rect bounds = feature.getBounds();
+                nativeFold(bounds.left, bounds.top, bounds.right, bounds.bottom);
+                return;
+            }
+        }
+        nativeFold(0, 0, 0, 0);
+    };
+
+    // When GPUI has no more navigation history, retain the native event loop.
+    // Finishing and relaunching the activity would construct a second GPUI App.
+    @Override public void onBackPressed() {
+        moveTaskToBack(true);
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        tracker = new WindowInfoTrackerCallbackAdapter(WindowInfoTracker.getOrCreate(this));
+        tracker.addWindowLayoutInfoListener(this, this::runOnUiThread, layoutListener);
+    }
+
+    @Override protected void onStop() {
+        tracker.removeWindowLayoutInfoListener(layoutListener);
+        tracker = null;
+        nativeFold(0, 0, 0, 0);
+        super.onStop();
+    }
+
+    private static native void nativeFold(int left, int top, int right, int bottom);
 
     /**
      * Tells Rust whether an accessibility client (a screen reader, or UiAutomation, which

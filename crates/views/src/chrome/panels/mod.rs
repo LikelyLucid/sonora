@@ -1945,7 +1945,7 @@ impl Overlay {
             .children(self.button);
         deferred(WindowPin {
             child: div()
-                .w(window.viewport_size().width)
+                .w(crate::chrome::Chrome::width(window))
                 .h(window.viewport_size().height)
                 .child(body)
                 .into_any_element(),

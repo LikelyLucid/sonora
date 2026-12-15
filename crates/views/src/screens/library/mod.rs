@@ -686,7 +686,7 @@ impl LibraryView {
         cx.notify();
     }
 
-    fn header(&self, cx: &Context<Self>) -> AnyElement {
+    fn header(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
         let state = self.tracks().read(cx);
         let delegate = state.delegate();
         let kept = delegate.kept();
@@ -736,7 +736,10 @@ impl LibraryView {
         };
 
         PageHero::new("library-hero", title)
-            .when(cfg!(target_os = "android"), PageHero::inline)
+            .when(
+                cfg!(target_os = "android") && !Chrome::room(window, cx).fits(ui::Room::Roomy),
+                PageHero::inline,
+            )
             .fallback(icon)
             .accent()
             .when(Stage::shown(cx), PageHero::shadowed)
@@ -1312,7 +1315,7 @@ impl Render for LibraryView {
                     .when(header || Page::framed(window, cx), |page| page.pt(inset))
                     .pb(inset)
                     .when(header, |page| {
-                        page.child(Stage::new(self.header(cx), &self.scrollbar).accent())
+                        page.child(Stage::new(self.header(window, cx), &self.scrollbar).accent())
                     });
                 match section {
                     Section::Songs => page.table(&self.songs),

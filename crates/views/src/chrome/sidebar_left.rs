@@ -263,9 +263,10 @@ impl SidebarLeft {
         self.width = ui::snapped(self.width, window);
         self.rail_width = rail_width(window, cx);
 
-        let room = window.viewport_size().width - right;
-        let narrow = room - self.width < SNUG;
-        let cramped = room - self.rail_width < SNUG;
+        let room = crate::chrome::Chrome::width(window) - right;
+        let narrow = room - self.width < SNUG || (cfg!(target_os = "android") && room < px(840.));
+        let cramped =
+            room - self.rail_width < SNUG || (cfg!(target_os = "android") && room < px(600.));
         if narrow == self.narrow && cramped == self.cramped {
             return;
         }

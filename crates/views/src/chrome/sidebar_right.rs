@@ -100,7 +100,7 @@ impl SidebarRight {
     }
 
     pub(crate) fn available(window: &Window) -> bool {
-        !fills_content(window.viewport_size().width)
+        !fills_content(crate::chrome::Chrome::width(window))
     }
 
     pub(crate) fn covers_content(&self, _window: &Window) -> bool {
