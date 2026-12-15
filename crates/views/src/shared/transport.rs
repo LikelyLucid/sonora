@@ -27,6 +27,7 @@ pub(crate) struct LikeButton {
 pub(crate) struct Transport {
     playback: Entity<Playback>,
     big: bool,
+    mini: bool,
 }
 
 impl LikeButton {
@@ -92,7 +93,13 @@ impl Transport {
         Self {
             playback: playback.clone(),
             big: false,
+            mini: false,
         }
+    }
+
+    pub(crate) fn mini(mut self) -> Self {
+        self.mini = true;
+        self
     }
 
     pub(crate) fn big(mut self, big: bool) -> Self {
@@ -114,16 +121,19 @@ impl RenderOnce for Transport {
         let (playback, big) = (&self.playback, self.big);
         let frosted = big && ambient::shown(cx);
         let waiting = waiting(cx);
-        let modes = big
-            || !cfg!(target_os = "android")
-            || crate::chrome::Chrome::window_room(window).fits(ui::Room::Wide);
+        let modes = !self.mini
+            && (big
+                || !cfg!(target_os = "android")
+                || crate::chrome::Chrome::window_room(window).fits(ui::Room::Wide));
 
         div()
             .flex()
             .items_center()
             .gap_2()
             .when(modes, |row| row.child(shuffle(playback, frosted, cx)))
-            .child(previous(playback, frosted, waiting.as_ref(), cx))
+            .when(!self.mini, |row| {
+                row.child(previous(playback, frosted, waiting.as_ref(), cx))
+            })
             .child(toggle(playback, big, frosted, waiting.as_ref(), cx))
             .child(next(playback, frosted, waiting.as_ref(), cx))
             .when(modes, |row| row.child(repeat(playback, frosted, cx)))

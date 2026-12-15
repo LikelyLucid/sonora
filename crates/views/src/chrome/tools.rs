@@ -29,7 +29,7 @@ impl Sliders {
     }
 }
 
-fn sort_items(
+pub(crate) fn sort_items(
     axes: Vec<SortAxis>,
     rank: impl Fn(&'static str, &mut App) + 'static,
 ) -> impl Iterator<Item = MenuItem> {

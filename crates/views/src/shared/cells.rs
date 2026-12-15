@@ -547,6 +547,8 @@ impl RenderOnce for LocalBadge {
 /// column under the title.
 #[derive(IntoElement)]
 pub(crate) struct TitleCell {
+    mobile: bool,
+    current: bool,
     cell: Cell<()>,
     value: SharedString,
     subtitle: Option<(usize, HighlightStyle)>,
@@ -561,6 +563,8 @@ impl TitleCell {
     pub(crate) fn new<F>(cell: &Cell<F>, value: impl Into<SharedString>) -> Self {
         Self {
             cell: cell.bare(),
+            mobile: false,
+            current: false,
             value: value.into(),
             subtitle: None,
             color: None,
@@ -569,6 +573,12 @@ impl TitleCell {
             status: None,
             liked: None,
         }
+    }
+
+    pub(crate) fn mobile(mut self, current: bool) -> Self {
+        self.mobile = true;
+        self.current = current;
+        self
     }
 
     /// Draws the title from byte `at` on in `style`, as a subtitle.
@@ -608,7 +618,7 @@ impl TitleCell {
 }
 
 impl RenderOnce for TitleCell {
-    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let row = self.cell.row;
         let value = self.value;
         let shown = ClippedText::new("text", value.clone()).quiet(self.cell.tipped);
@@ -644,6 +654,16 @@ impl RenderOnce for TitleCell {
             .flex()
             .items_center()
             .gap_1p5()
+            .when(self.mobile, |row| row.pl_4())
+            .when(self.current, |row| {
+                row.text_color(cx.theme().status_info).child(
+                    svg()
+                        .path(icons::path("icons/audio-lines.svg"))
+                        .text_color(cx.theme().status_info)
+                        .size(px(16.))
+                        .flex_none(),
+                )
+            })
             .child(text)
             .when_some(self.explicit, |this, label| {
                 this.child(

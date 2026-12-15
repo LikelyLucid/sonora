@@ -18,20 +18,21 @@ Tap a song once to play it. Swiping the table scrolls it. Track rows have at
 least 48 dp of height, including in Compact, no art. A mouse keeps the desktop
 selection and double-click behavior.
 
-Navigation follows the available width after system insets and any open side
-panel. Below 600 dp the sidebar opens over the page. From 600 dp it can appear
-as an icon rail, and from 840 dp it expands when the content still fits. The
-sidebar toggle and saved rail preference still apply. A wide library can show
-track metadata and additional player controls. Songs keeps its heading and
-playback actions on one line. The library's sliders button combines the desktop
-filter and sort items when both are available.
+Compact track lists put title and artist on one line beside the duration.
+The sliders menu still offers sorting and filtering on the underlying fields.
+Album and playlist pages put their controls below the cover and metadata.
 
-AndroidX WindowManager reports folding features. A flat, continuous display
-uses the full available area. When a hinge separates the screen, the app uses
-the larger unobstructed pane (the left or top pane on a tie). This keeps each
-track and the player together. When a track is loaded, the other pane shows its
-artwork, title and artist if at least 180 × 200 dp is available. The layout updates
-when a fold, rotation, window resize or density change arrives.
+On narrow windows, use Home, Search and Library along the bottom. Tap Library
+again from a library page to open the drawer. Tap the mini-player cover to
+expand the shared fullscreen player. Back returns to the list. From 600 dp
+the desktop sidebar can appear as a rail.
+
+With at least 800 × 460 dp available, Now Playing sits beside the library.
+It uses the desktop artwork, favorite button, timeline and transport. AndroidX
+WindowManager reports separating folds. The larger unobstructed pane holds
+the workspace (left or top on a tie), and the second pane takes Now Playing
+if it has at least 260 × 300 dp. The layout follows folds, rotation, resizing
+and density changes.
 
 ## Build and run
 

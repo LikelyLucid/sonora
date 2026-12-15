@@ -761,20 +761,43 @@ impl TrackSource {
             true => Some(LocalBadge::new(cell.row).into_any_element()),
             false => download_mark(cell, track, cx),
         };
-        TitleCell::new(cell, track.name.clone())
-            .when(!subtitle.is_empty(), |this| {
+        let inline = !self.show_header(cx)
+            && !track.artists.is_empty()
+            && !self.credits_page_artists(track, cx);
+        let name = if inline {
+            format!("{}  {}", track.name, track.artists)
+        } else {
+            track.name.clone()
+        };
+        TitleCell::new(cell, name)
+            .when(!self.show_header(cx), |title| {
+                title.mobile(self.now_playing(cell.row, cx).is_some())
+            })
+            .when(inline, |this| {
+                this.subtitle(
+                    track.name.len(),
+                    HighlightStyle {
+                        color: Some(detail),
+                        ..Default::default()
+                    },
+                )
+            })
+            .when(!inline && !subtitle.is_empty(), |this| {
                 this.subtitle(title.len(), faint)
             })
             .when_some(color, TitleCell::color)
             .when(track.explicit, |this| this.explicit(t!("song-explicit")))
-            .when(self.names_artists(cell, track, cx), |this| {
-                this.under(ArtistsUnder::new(
-                    &track.artist_refs,
-                    track.artists.clone(),
-                    detail,
-                    cell.tipped,
-                ))
-            })
+            .when(
+                self.show_header(cx) && self.names_artists(cell, track, cx),
+                |this| {
+                    this.under(ArtistsUnder::new(
+                        &track.artist_refs,
+                        track.artists.clone(),
+                        detail,
+                        cell.tipped,
+                    ))
+                },
+            )
             .when_some(status, TitleCell::status)
             .when_some(self.liked_button(cell, track, cx), TitleCell::liked)
             .into_any_element()
@@ -929,6 +952,14 @@ impl TableSource for TrackSource {
 
     fn rows(&self, cx: &App) -> usize {
         self.provider.tracks(cx).len()
+    }
+
+    fn show_header(&self, cx: &App) -> bool {
+        !cfg!(target_os = "android") || self.stations || cx.theme().metrics.table_art
+    }
+
+    fn display_column(&self, field: TrackField, cx: &App) -> bool {
+        self.show_header(cx) || matches!(field, TrackField::Title | TrackField::Duration)
     }
 
     /// A list that comes in the order it was added shows no Date added column, even once a

@@ -553,7 +553,12 @@ impl DetailView {
             true => {
                 let gap = ACTION_GAP.to_pixels(window.rem_size());
                 let step = Button::width(std::iter::empty::<SharedString>(), window) + gap;
-                let room = PageHero::room(self.width - theme.metrics.inset * 2., window, cx);
+                let width = self.width - theme.metrics.inset * 2.;
+                let room = if cfg!(target_os = "android") {
+                    width - gpui::px(90.)
+                } else {
+                    PageHero::room(width, window, cx)
+                };
                 ((room - play.width(window) - step) / step).floor().max(0.) as usize
             }
             false => usize::MAX,
@@ -578,15 +583,31 @@ impl DetailView {
                 .left()
                 .menu(menu.lead(folded))
         });
-        let actions = div()
-            .flex()
-            .items_center()
-            .gap(ACTION_GAP)
-            .child(play)
-            .children(shuffle)
-            .children(library)
-            .children(download)
-            .children(overflow);
+        let actions = div().flex().items_center().gap(ACTION_GAP).map(|row| {
+            if cfg!(target_os = "android") {
+                let sorted = self.me.clone();
+                let sort = Picker::plain("detail-order", &self.popovers, t!("tool-sort"))
+                    .ghost()
+                    .sticky()
+                    .items(tools::sort_items(self.sorts(cx), move |key, cx| {
+                        sorted.update(cx, |view, cx| view.set_sort(key, cx)).ok();
+                    }));
+                row.w_full()
+                    .child(sort)
+                    .child(div().flex_1())
+                    .children(library)
+                    .children(download)
+                    .children(overflow)
+                    .children(shuffle)
+                    .child(play)
+            } else {
+                row.child(play)
+                    .children(shuffle)
+                    .children(library)
+                    .children(download)
+                    .children(overflow)
+            }
+        });
 
         let cover = header.and_then(|header| header.cover.clone());
         let detail = self.detail.read(cx);
@@ -614,6 +635,7 @@ impl DetailView {
             }
         });
         PageHero::new("detail-hero", title)
+            .when(cfg!(target_os = "android"), PageHero::actions_below)
             .pending(header.is_none() && self.detail.read(cx).is_loading())
             .pin(pin)
             .when(cover.is_some() && Stage::shown(cx), PageHero::shadowed)
@@ -1056,7 +1078,8 @@ impl Tooled for DetailView {
                     sorted.update(cx, |view, cx| view.set_sort(key, cx)).ok();
                 },
                 cx,
-            ),
+            )
+            .shown(!cfg!(target_os = "android")),
         ]
     }
 }

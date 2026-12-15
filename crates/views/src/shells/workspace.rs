@@ -34,6 +34,8 @@ const ISLAND_FADE: f32 = 2.;
 
 pub(crate) struct Workspace {
     sidebar: Entity<SidebarLeft>,
+    #[cfg(target_os = "android")]
+    pub(crate) separate_player: bool,
     player_bar: Entity<PlayerBar>,
     settings: Entity<AppSettings>,
     sidebar_right: Entity<SidebarRight>,
@@ -121,6 +123,8 @@ impl Workspace {
 
         Self {
             sidebar,
+            #[cfg(target_os = "android")]
+            separate_player: false,
             player_bar,
             settings,
             sidebar_right,
@@ -331,6 +335,8 @@ impl Render for Workspace {
         let covered = self.sidebar_right.read(cx).covers_content(window);
         let show_player = !cfg!(target_os = "android")
             || Sonora::global(cx).playback.read(cx).has_shown_track(cx);
+        #[cfg(target_os = "android")]
+        let show_player = show_player && !self.separate_player;
         let bar_height = if show_player {
             PlayerBar::height(window, cx)
         } else {

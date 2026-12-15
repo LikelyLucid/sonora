@@ -533,11 +533,24 @@ impl Chrome {
         }
     }
 
-    /// The width actually available inside the root, including after a fold or rotation.
-    pub fn width(window: &Window) -> Pixels {
-        if cfg!(target_os = "android") {
-            window.fully_visible_bounds().size.width
+    /// Reserve room for the shared player only when both panes fit.
+    #[cfg(target_os = "android")]
+    pub fn player_pane(window: &Window) -> Pixels {
+        let size = window.fully_visible_bounds().size;
+        if size.width >= gpui::px(800.) && size.height >= gpui::px(460.) {
+            (size.width * 0.34).min(gpui::px(440.))
         } else {
+            Pixels::ZERO
+        }
+    }
+
+    pub fn width(window: &Window) -> Pixels {
+        #[cfg(target_os = "android")]
+        {
+            window.fully_visible_bounds().size.width - Self::player_pane(window)
+        }
+        #[cfg(not(target_os = "android"))]
+        {
             window.viewport_size().width
         }
     }

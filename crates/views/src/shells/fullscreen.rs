@@ -259,7 +259,11 @@ impl FullscreenView {
             this.redraw(cx);
         })
         .detach();
-        let panel = settings.read(cx).fullscreen_tab();
+        let panel = if cfg!(target_os = "android") {
+            None
+        } else {
+            settings.read(cx).fullscreen_tab()
+        };
         let shown = panel.unwrap_or_else(|| match settings.read(cx).lyrics_enabled() {
             true => SideTab::Lyrics,
             false => SideTab::Queue,

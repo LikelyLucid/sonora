@@ -655,6 +655,9 @@ impl PlayerBar {
     /// puts it, and lets the page run under it to the window's foot whatever the bar's
     /// transparency.
     pub(crate) fn floating(window: &Window, cx: &App) -> bool {
+        if cfg!(target_os = "android") {
+            return false;
+        }
         let settings = Sonora::global(cx).settings.read(cx);
         let layout = settings.player_bar_layout();
         let wanted = match settings.player_bar_island() {
@@ -698,6 +701,9 @@ impl PlayerBar {
     /// island's pill with the clear space around it while the bar floats, and the bar's own
     /// height otherwise.
     pub(crate) fn height(window: &Window, cx: &gpui::App) -> Pixels {
+        if cfg!(target_os = "android") {
+            return px(68.);
+        }
         match Self::floating(window, cx) {
             true => ui::snapped(Self::slim_height(cx) + Self::clear(cx) * 2., window),
             false => Self::strip_height(window, cx),
@@ -1044,6 +1050,77 @@ impl PlayerBar {
 impl Render for PlayerBar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
+        if cfg!(target_os = "android") {
+            let track = self.playback.read(cx).shown_track(cx);
+            let (at, total) = self.playback.read(cx).shown_time(cx);
+            let progress = crate::shared::seek::fraction(at, total);
+            return div()
+                .id("mobile-player")
+                .role(Role::Toolbar)
+                .aria_label(t!("settings-page-player-bar"))
+                .w_full()
+                .flex()
+                .flex_col()
+                .h(px(68.))
+                .px_2()
+                .pb_1()
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .size_full()
+                        .px_2()
+                        .rounded(theme.radius * 1.25)
+                        .bg(theme.muted)
+                        .child(
+                            div()
+                                .flex()
+                                .flex_1()
+                                .items_center()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .id("expand-player")
+                                        .role(Role::Button)
+                                        .aria_label(t!("queue-now-playing"))
+                                        .flex()
+                                        .items_center()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .gap_2()
+                                        .child(
+                                            Artwork::new(
+                                                track.as_ref().and_then(|t| t.cover.clone()),
+                                            )
+                                            .size(px(42.)),
+                                        )
+                                        .child(
+                                            div()
+                                                .min_w_0()
+                                                .flex_1()
+                                                .overflow_hidden()
+                                                .child(self.details(cx)),
+                                        )
+                                        .on_click(|_, window, cx| {
+                                            window.dispatch_action(Box::new(ToggleFullscreen), cx)
+                                        }),
+                                )
+                                .child(Transport::new(&self.playback).mini()),
+                        )
+                        .child(
+                            div()
+                                .h(px(2.))
+                                .w_full()
+                                .bg(theme.muted_foreground.opacity(0.25))
+                                .child(
+                                    div()
+                                        .h_full()
+                                        .w(gpui::relative(progress))
+                                        .bg(theme.status_info),
+                                ),
+                        ),
+                );
+        }
         let layout = self.settings.read(cx).player_bar_layout();
         let stacked = Self::stacked(window, layout);
         let floating = Self::floating(window, cx);

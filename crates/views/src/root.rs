@@ -1410,6 +1410,89 @@ fn parting(
     )
 }
 
+#[cfg(target_os = "android")]
+impl Root {
+    fn mobile_tabs(&self, cx: &Context<Self>) -> gpui::Div {
+        use gpui::{accesskit::Role, px, svg};
+        let theme = *cx.theme();
+        let selected = match router::trail(cx).read(cx).current() {
+            Destination::Home => 0,
+            Destination::Search => 1,
+            _ => 2,
+        };
+        div()
+            .flex()
+            .w_full()
+            .flex_none()
+            .h(px(60.))
+            .items_center()
+            .bg(theme.background)
+            .children(
+                [
+                    ("nav-home", "icons/house.svg"),
+                    ("nav-search", "icons/search.svg"),
+                    ("sidebar-library", "icons/library-big.svg"),
+                ]
+                .into_iter()
+                .enumerate()
+                .map(|(index, (key, icon))| {
+                    let name = i18n::lookup(key, None);
+                    let ink = if selected == index {
+                        theme.foreground
+                    } else {
+                        theme.muted_foreground
+                    };
+                    div()
+                        .id(key)
+                        .role(Role::Tab)
+                        .aria_label(name.clone())
+                        .aria_selected(selected == index)
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .justify_center()
+                        .h_full()
+                        .flex_1()
+                        .min_w_0()
+                        .gap_1()
+                        .text_color(ink)
+                        .child(
+                            svg()
+                                .path(icons::path(icon))
+                                .size(px(21.))
+                                .flex_none()
+                                .text_color(ink),
+                        )
+                        .child(
+                            ui::Label::new(name)
+                                .text_size(theme.text(ui::Text::Tiny))
+                                .max_w_full()
+                                .truncate(),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let drawer = this.shells.workspace.read(cx).drawer_open(cx);
+                            if drawer {
+                                this.toggle_sidebar(cx);
+                            }
+                            match index {
+                                0 => navigate(Destination::Home, cx),
+                                1 => this.open_search(cx),
+                                _ if !drawer
+                                    && matches!(
+                                        router::trail(cx).read(cx).current(),
+                                        Destination::Library(_)
+                                    ) =>
+                                {
+                                    this.toggle_sidebar(cx)
+                                }
+                                _ => navigate(Destination::Library(LibraryTab::Songs), cx),
+                            }
+                        }))
+                }),
+            )
+    }
+}
+
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // An account that could not be reached is still an account, so nothing about a lost
@@ -1883,6 +1966,14 @@ impl Render for Root {
                     ),
             )
             .when(!show_sign_in, |this| this.child(shell));
+        #[cfg(target_os = "android")]
+        let root = root.when(
+            !show_sign_in
+                && matches!(self.view, RootView::Workspace)
+                && crate::chrome::Chrome::width(window) < gpui::px(600.)
+                && crate::chrome::Chrome::player_pane(window) == Pixels::ZERO,
+            |root| root.child(self.mobile_tabs(cx)),
+        );
         // The Android platform maps Back to Escape. Give focused controls first
         // refusal, then close the drawer or walk history before leaving the app.
         #[cfg(target_os = "android")]
@@ -1890,7 +1981,9 @@ impl Render for Root {
             if event.keystroke.key != "escape" || this.signing_in {
                 return;
             }
-            if window
+            if matches!(this.view, RootView::Fullscreen) {
+                this.toggle_fullscreen(cx);
+            } else if window
                 .context_stack()
                 .iter()
                 .any(|context| context.contains(INPUT_CONTEXT))
@@ -1914,10 +2007,40 @@ impl Render for Root {
         #[cfg(target_os = "android")]
         let root = {
             let safe = window.insets().effective();
-            let companion = self.companion.clone().filter(|pane| {
-                !self.signing_in
-                    && matches!(self.view, RootView::Workspace)
-                    && (pane.read(cx).bounds)().is_some()
+            let width = crate::chrome::Chrome::player_pane(window);
+            let visible = window.fully_visible_bounds();
+            let bounds = self.companion.as_ref().and_then(|pane| {
+                (pane.read(cx).bounds)()
+                    .filter(|[x, y, r, b]| r - x >= 260. && b - y >= 300.)
+                    .or_else(|| {
+                        (width > Pixels::ZERO).then(|| {
+                            [
+                                f32::from(visible.right() - width),
+                                f32::from(visible.top()),
+                                f32::from(visible.right()),
+                                f32::from(visible.bottom()),
+                            ]
+                        })
+                    })
+            });
+            let pane =
+                bounds.filter(|_| !self.signing_in && matches!(self.view, RootView::Workspace));
+            let separate = bounds.is_some();
+            if self.shells.workspace.read(cx).separate_player != separate {
+                self.shells.workspace.update(cx, |ws, cx| {
+                    ws.separate_player = separate;
+                    cx.notify();
+                });
+            }
+            let companion = self.companion.clone().and_then(|view| {
+                let rect = pane;
+                view.update(cx, |pane, cx| {
+                    if pane.rect != rect {
+                        pane.rect = rect;
+                        cx.notify();
+                    }
+                });
+                rect.map(|_| view)
             });
             div()
                 .size_full()
@@ -1925,7 +2048,12 @@ impl Render for Root {
                 .pt(safe.top)
                 .pb(safe.bottom)
                 .pl(safe.left)
-                .pr(safe.right)
+                .pr(safe.right
+                    + if companion.is_some() {
+                        width
+                    } else {
+                        Pixels::ZERO
+                    })
                 .relative()
                 .children(companion)
                 .child(root.size_full())
@@ -1936,6 +2064,8 @@ impl Render for Root {
 
 #[cfg(target_os = "android")]
 struct Companion {
+    rect: Option<[f32; 4]>,
+    timeline: Entity<crate::chrome::Timeline>,
     bounds: fn() -> Option<[f32; 4]>,
     playback: Entity<Playback>,
 }
@@ -1948,13 +2078,15 @@ impl Root {
         cx: &mut Context<Self>,
     ) -> Self {
         self.companion = Some(cx.new(|cx| {
-            cx.observe(&self.playback, move |_, _, cx| {
-                if bounds().is_some() {
+            cx.observe(&self.playback, move |pane: &mut Companion, _, cx| {
+                if pane.rect.is_some() {
                     cx.notify()
                 }
             })
             .detach();
             Companion {
+                rect: None,
+                timeline: cx.new(|cx| crate::chrome::Timeline::new(self.playback.clone(), cx)),
                 bounds,
                 playback: self.playback.clone(),
             }
@@ -1968,44 +2100,62 @@ impl Render for Companion {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         use gpui::px;
         use ui::{Artwork, Label};
-        let Some([x, y, r, b]) = (self.bounds)() else {
+        let Some([x, y, r, b]) = self.rect else {
             return div();
         };
         let (width, height) = (r - x, b - y);
-        if width < 180. || height < 200. {
-            return div();
-        }
-        let Some(track) = self.playback.read(cx).shown_track(cx) else {
-            return div();
-        };
-        let side = px((width - 48.).min(height - 120.).min(480.));
+        let track = self.playback.read(cx).shown_track(cx);
+        let theme = *cx.theme();
+        let side = px((width - 48.).min(height - 238.).min(440.).max(0.));
         div()
             .absolute()
             .left(px(x))
             .top(px(y))
             .w(px(width))
             .h(px(height))
+            .bg(theme.sidebar)
+            .text_color(theme.foreground)
+            .px_4()
             .overflow_hidden()
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
             .gap_2()
-            .child(Artwork::new(track.cover).size(side))
             .child(
-                Label::new(track.name)
-                    .text_color(cx.theme().foreground)
-                    .title()
-                    .max_w(px(width - 32.))
-                    .truncate()
-                    .spoken("companion-title"),
+                div()
+                    .flex()
+                    .items_center()
+                    .w_full()
+                    .justify_between()
+                    .child(Label::new(i18n::t!("queue-now-playing")))
+                    .child(crate::shared::transport::LikeButton::new(
+                        track.as_ref(),
+                        &self.playback,
+                        cx,
+                    )),
             )
+            .child(Artwork::new(track.as_ref().and_then(|t| t.cover.clone())).size(side))
             .child(
-                Label::new(track.artists.to_string())
-                    .text_color(cx.theme().muted_foreground)
-                    .max_w(px(width - 32.))
-                    .truncate()
-                    .spoken("companion-artist"),
+                Label::new(
+                    track
+                        .as_ref()
+                        .map(|t| SharedString::from(t.name.clone()))
+                        .unwrap_or_else(|| i18n::t!("player-nothing-playing")),
+                )
+                .title()
+                .max_w_full()
+                .truncate()
+                .spoken("companion-title"),
             )
+            .children(track.map(|t| {
+                Label::new(t.artists.to_string())
+                    .text_color(theme.muted_foreground)
+                    .max_w_full()
+                    .truncate()
+                    .spoken("companion-artist")
+            }))
+            .child(div().w_full().child(self.timeline.clone()))
+            .child(crate::shared::transport::Transport::new(&self.playback).big(width >= 300.))
     }
 }

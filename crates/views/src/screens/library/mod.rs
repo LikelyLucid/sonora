@@ -747,6 +747,7 @@ impl LibraryView {
                     .flex()
                     .items_center()
                     .gap_2()
+                    .when(cfg!(target_os = "android"), |row| row.flex_row_reverse())
                     .child(HeroPlayButton::listed(
                         "play-library",
                         self.tracks(),

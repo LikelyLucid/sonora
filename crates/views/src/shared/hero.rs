@@ -280,7 +280,7 @@ impl HeroPlayButton {
 
     /// How wide the button draws, the same whatever its label says.
     pub(crate) fn width(&self, window: &Window) -> Pixels {
-        match self.shuffled {
+        match self.shuffled || cfg!(target_os = "android") {
             true => Button::width(std::iter::empty::<SharedString>(), window),
             false => Button::width(Self::labels(), window),
         }
@@ -309,7 +309,7 @@ impl HeroPlayButton {
         Button::new(self.id)
             .icon("icons/shuffle.svg")
             .tooltip("player-shuffle")
-            .outline()
+            .when_else(cfg!(target_os = "android"), Button::ghost, Button::outline)
             .disabled(disabled)
             .on_click(move |_, _, cx| {
                 playback.update(cx, |playback, cx| listing.start(playback, true, cx));
@@ -345,8 +345,16 @@ impl RenderOnce for HeroPlayButton {
 
         div().flex().child(
             Button::new(self.id)
-                .label(label)
-                .reserve(reserve)
+                .when_else(
+                    cfg!(target_os = "android"),
+                    |button| {
+                        button
+                            .name(label.clone())
+                            .w(cx.theme().metrics.control)
+                            .rounded_full()
+                    },
+                    |button| button.label(label.clone()).reserve(reserve),
+                )
                 .icon(icon)
                 .primary()
                 .disabled(disabled)
@@ -375,6 +383,7 @@ pub(crate) struct PageHero {
     glyph: Option<SharedString>,
     accent: bool,
     inline: bool,
+    actions_below: bool,
     eyebrow: Option<SharedString>,
     meta: Option<AnyElement>,
     actions: Option<AnyElement>,
@@ -399,6 +408,7 @@ impl PageHero {
             glyph: None,
             accent: false,
             inline: false,
+            actions_below: false,
             eyebrow: None,
             meta: None,
             actions: None,
@@ -493,6 +503,12 @@ impl PageHero {
 
     pub(crate) fn meta(mut self, meta: impl IntoElement) -> Self {
         self.meta = Some(meta.into_any_element());
+        self
+    }
+
+    /// Give the controls the whole row when a cover takes up the leading edge.
+    pub(crate) fn actions_below(mut self) -> Self {
+        self.actions_below = true;
         self
     }
 
@@ -593,7 +609,13 @@ impl RenderOnce for PageHero {
                 );
         }
 
-        row.when_some(self.pin, |hero, pin| hero.pin(pin))
+        let below = if self.actions_below {
+            self.actions.take()
+        } else {
+            None
+        };
+        let row = row
+            .when_some(self.pin, |hero, pin| hero.pin(pin))
             .children((!self.inline).then(|| {
                 let preview = self.cover_preview;
                 let artwork = |url| {
@@ -684,7 +706,16 @@ impl RenderOnce for PageHero {
                                     .aria_level(1)
                                     .aria_label(self.title.clone())
                                     .min_w_0()
-                                    .truncate()
+                                    .when_else(
+                                        self.actions_below,
+                                        |title| {
+                                            title
+                                                .line_clamp(2)
+                                                .text_ellipsis()
+                                                .text_size(theme.text(Text::Display) * 0.86)
+                                        },
+                                        |title| title.truncate(),
+                                    )
                                     .tails()
                                     .when_some(shadow, |this, shadow| {
                                         // The title clips its line, so it takes room for the
@@ -701,7 +732,13 @@ impl RenderOnce for PageHero {
                                             move |event, window, cx| drag_start(event, window, cx),
                                         )
                                     })
-                                    .child(ui::ClippedText::new("text", self.title)),
+                                    .map(|title| {
+                                        if self.actions_below {
+                                            title.child(self.title)
+                                        } else {
+                                            title.child(ui::ClippedText::new("text", self.title))
+                                        }
+                                    }),
                             )
                             .when(self.explicit, |this| {
                                 this.child(
@@ -727,7 +764,19 @@ impl RenderOnce for PageHero {
                         )
                     }),
             )
-            .children(self.actions)
+            .children(self.actions);
+        match below {
+            Some(actions) => div()
+                .id((self.id, "hero-group"))
+                .w_full()
+                .flex()
+                .flex_col()
+                .flex_none()
+                .pb_2()
+                .child(row.pb_2())
+                .child(actions),
+            None => row,
+        }
     }
 }
 
