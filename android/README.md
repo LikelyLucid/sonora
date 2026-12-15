@@ -22,12 +22,15 @@ Navigation follows the available width after system insets and any open side
 panel. Below 600 dp the sidebar opens over the page. From 600 dp it can appear
 as an icon rail, and from 840 dp it expands when the content still fits. The
 sidebar toggle and saved rail preference still apply. A wide library can show
-track metadata and additional player controls.
+track metadata and additional player controls. Songs keeps its heading and
+playback actions on one line. The library's sliders button combines the desktop
+filter and sort items when both are available.
 
 AndroidX WindowManager reports folding features. A flat, continuous display
 uses the full available area. When a hinge separates the screen, the app uses
 the larger unobstructed pane (the left or top pane on a tie). This keeps each
-track and the player together. The other pane stays empty. The layout updates
+track and the player together. When a track is loaded, the other pane shows its
+artwork, title and artist if at least 180 × 200 dp is available. The layout updates
 when a fold, rotation, window resize or density change arrives.
 
 ## Build and run

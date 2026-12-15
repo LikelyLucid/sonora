@@ -1118,6 +1118,13 @@ fn query_system_bar_insets() -> Option<(i32, i32, i32, i32)> {
 // touches the GPUI window, even when a posture changes without a surface resize.
 static FOLD: parking_lot::Mutex<[i32; 4]> = parking_lot::Mutex::new([0; 4]);
 
+static COMPANION: parking_lot::Mutex<Option<[f32; 4]>> = parking_lot::Mutex::new(None);
+
+/// Logical edges of the pane outside the main window's safe area.
+pub fn companion_bounds() -> Option<[f32; 4]> {
+    *COMPANION.lock()
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn Java_dev_gpui_mobile_GpuiInputActivity_nativeFold(
     _env: *mut c_void,
@@ -1137,7 +1144,22 @@ fn refresh_safe_area(app: &AndroidApp, win: &super::window::AndroidWindow) {
     let cr = app.content_rect();
     let size = win.physical_size();
     let bars = query_system_bar_insets().unwrap_or_default();
-    let (left, top, right, bottom) = crate::fold::insets(size.width.0, size.height.0, *FOLD.lock());
+    let fold = *FOLD.lock();
+    let (w, h) = (size.width.0, size.height.0);
+    let (left, top, right, bottom) = crate::fold::insets(w, h, fold);
+    let scale = win.scale_factor();
+    *COMPANION.lock() = crate::fold::companion(
+        w,
+        h,
+        fold,
+        [
+            cr.left.max(bars.0),
+            cr.top.max(bars.1),
+            cr.right.min(w - bars.2),
+            cr.bottom.min(h - bars.3),
+        ],
+    )
+    .map(|edges| edges.map(|edge| edge as f32 / scale));
     win.update_safe_area(
         (cr.left, cr.top, cr.right, cr.bottom),
         Some((

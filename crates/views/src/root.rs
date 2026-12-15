@@ -186,6 +186,8 @@ enum Ground {
 }
 
 pub struct Root {
+    #[cfg(target_os = "android")]
+    companion: Option<Entity<Companion>>,
     session: Entity<Session>,
     playback: Entity<Playback>,
     io: Io,
@@ -437,6 +439,8 @@ impl Root {
         let adaptive = cx.new(|cx| Adaptive::new(playback.clone(), cx));
 
         let mut root = Self {
+            #[cfg(target_os = "android")]
+            companion: None,
             session,
             playback,
             io,
@@ -1910,6 +1914,11 @@ impl Render for Root {
         #[cfg(target_os = "android")]
         let root = {
             let safe = window.insets().effective();
+            let companion = self.companion.clone().filter(|pane| {
+                !self.signing_in
+                    && matches!(self.view, RootView::Workspace)
+                    && (pane.read(cx).bounds)().is_some()
+            });
             div()
                 .size_full()
                 .bg(theme.background)
@@ -1917,8 +1926,86 @@ impl Render for Root {
                 .pb(safe.bottom)
                 .pl(safe.left)
                 .pr(safe.right)
+                .relative()
+                .children(companion)
                 .child(root.size_full())
         };
         root
+    }
+}
+
+#[cfg(target_os = "android")]
+struct Companion {
+    bounds: fn() -> Option<[f32; 4]>,
+    playback: Entity<Playback>,
+}
+
+#[cfg(target_os = "android")]
+impl Root {
+    pub fn with_companion(
+        mut self,
+        bounds: fn() -> Option<[f32; 4]>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        self.companion = Some(cx.new(|cx| {
+            cx.observe(&self.playback, move |_, _, cx| {
+                if bounds().is_some() {
+                    cx.notify()
+                }
+            })
+            .detach();
+            Companion {
+                bounds,
+                playback: self.playback.clone(),
+            }
+        }));
+        self
+    }
+}
+
+#[cfg(target_os = "android")]
+impl Render for Companion {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        use gpui::px;
+        use ui::{Artwork, Label};
+        let Some([x, y, r, b]) = (self.bounds)() else {
+            return div();
+        };
+        let (width, height) = (r - x, b - y);
+        if width < 180. || height < 200. {
+            return div();
+        }
+        let Some(track) = self.playback.read(cx).shown_track(cx) else {
+            return div();
+        };
+        let side = px((width - 48.).min(height - 120.).min(480.));
+        div()
+            .absolute()
+            .left(px(x))
+            .top(px(y))
+            .w(px(width))
+            .h(px(height))
+            .overflow_hidden()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap_2()
+            .child(Artwork::new(track.cover).size(side))
+            .child(
+                Label::new(track.name)
+                    .text_color(cx.theme().foreground)
+                    .title()
+                    .max_w(px(width - 32.))
+                    .truncate()
+                    .spoken("companion-title"),
+            )
+            .child(
+                Label::new(track.artists.to_string())
+                    .text_color(cx.theme().muted_foreground)
+                    .max_w(px(width - 32.))
+                    .truncate()
+                    .spoken("companion-artist"),
+            )
     }
 }

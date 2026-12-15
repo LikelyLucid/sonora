@@ -686,7 +686,7 @@ impl LibraryView {
         cx.notify();
     }
 
-    fn header(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
+    fn header(&self, cx: &Context<Self>) -> AnyElement {
         let state = self.tracks().read(cx);
         let delegate = state.delegate();
         let kept = delegate.kept();
@@ -736,10 +736,7 @@ impl LibraryView {
         };
 
         PageHero::new("library-hero", title)
-            .when(
-                cfg!(target_os = "android") && !Chrome::room(window, cx).fits(ui::Room::Roomy),
-                PageHero::inline,
-            )
+            .when(cfg!(target_os = "android"), PageHero::inline)
             .fallback(icon)
             .accent()
             .when(Stage::shown(cx), PageHero::shadowed)
@@ -1315,7 +1312,7 @@ impl Render for LibraryView {
                     .when(header || Page::framed(window, cx), |page| page.pt(inset))
                     .pb(inset)
                     .when(header, |page| {
-                        page.child(Stage::new(self.header(window, cx), &self.scrollbar).accent())
+                        page.child(Stage::new(self.header(cx), &self.scrollbar).accent())
                     });
                 match section {
                     Section::Songs => page.table(&self.songs),
@@ -1444,25 +1441,30 @@ impl Tooled for LibraryView {
         let table = self.table(self.section);
         let filters = table.filters(cx);
         let narrowable = !filters.is_empty() || table.narrowed(cx);
-        let filters = tools::filters(
-            &self.popovers,
-            &self.sliders[self.section.slot()],
-            filters,
-            move |change, cx| {
-                filtered.update(cx, |view, cx| view.filter(change, cx)).ok();
-            },
-            cx,
-        )
-        .shown(narrowable);
-
-        let sorts = tools::sorts(
-            &self.popovers,
-            self.sorts(cx),
-            move |key, cx| {
-                sorted.update(cx, |view, cx| view.set_sort(key, cx)).ok();
-            },
-            cx,
-        );
+        let filter = move |change, cx: &mut App| {
+            filtered.update(cx, |view, cx| view.filter(change, cx)).ok();
+        };
+        let sliders = &self.sliders[self.section.slot()];
+        let rank = move |key: &'static str, cx: &mut App| {
+            sorted.update(cx, |view, cx| view.set_sort(key, cx)).ok();
+        };
+        if cfg!(target_os = "android") && narrowable {
+            let filters = tools::filter_picker(
+                tools::adjustments(&self.popovers),
+                sliders,
+                filters,
+                filter,
+                cx,
+            );
+            return vec![
+                create,
+                views,
+                tools::combined(filters, self.sorts(cx), rank),
+            ];
+        }
+        let filters =
+            tools::filters(&self.popovers, sliders, filters, filter, cx).shown(narrowable);
+        let sorts = tools::sorts(&self.popovers, self.sorts(cx), rank, cx);
         vec![create, views, filters, sorts]
     }
 }

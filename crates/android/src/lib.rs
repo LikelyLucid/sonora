@@ -199,7 +199,10 @@ mod android {
                             playback.clone(),
                             queue.clone(),
                         );
-                        cx.new(|cx| views::Root::new(session, library, playback, queue, window, cx))
+                        cx.new(|cx| {
+                            views::Root::new(session, library, playback, queue, window, cx)
+                                .with_companion(jni::companion_bounds, cx)
+                        })
                     },
                 );
                 cx.spawn(async move |_| {

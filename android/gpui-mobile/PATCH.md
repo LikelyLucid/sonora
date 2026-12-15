@@ -13,5 +13,6 @@ Sonora carries the following changes.
 - The activity initializes the Android certificate verifier, observes separating folds
   through AndroidX WindowManager and backgrounds the task when Back reaches the activity.
 - The native loop combines the fold bounds with system insets and updates GPUI's scale
-  when a configuration change alters the logical size of the display.
+  when a configuration change alters the logical size of the display. It exposes the
+  remaining pane as logical bounds clipped to the system content area.
 - Gradle packages the input activity and platform view helper directly from this tree.

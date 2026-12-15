@@ -29,6 +29,30 @@ impl Sliders {
     }
 }
 
+fn sort_items(
+    axes: Vec<SortAxis>,
+    rank: impl Fn(&'static str, &mut App) + 'static,
+) -> impl Iterator<Item = MenuItem> {
+    let rank = Rc::new(rank);
+
+    axes.into_iter().map(move |axis| {
+        let key = axis.key;
+        let rank = rank.clone();
+        let arrow = axis
+            .order
+            .filter(|_| axis.directed)
+            .map(|order| match order {
+                Sort::Ascending => "icons/chevron-up.svg",
+                Sort::Descending => "icons/chevron-down.svg",
+            });
+
+        MenuItem::new(key, axis.label)
+            .selected(axis.order.is_some())
+            .when_some(arrow, MenuItem::icon)
+            .on_click(move |_, _, cx| rank(key, cx))
+    })
+}
+
 pub(crate) fn sorts(
     group: &Popovers,
     axes: Vec<SortAxis>,
@@ -37,8 +61,6 @@ pub(crate) fn sorts(
 ) -> Tool {
     let theme = *cx.theme();
     let sorted = axes.iter().any(|axis| axis.order.is_some());
-    let rank = Rc::new(rank);
-
     let picker = Picker::icon(SORTS, group, "icons/arrow-up-down.svg")
         .tooltip("tool-sort")
         .sticky()
@@ -46,22 +68,7 @@ pub(crate) fn sorts(
             true => theme.primary,
             false => theme.muted_foreground,
         })
-        .items(axes.into_iter().map(move |axis| {
-            let key = axis.key;
-            let rank = rank.clone();
-            let arrow = axis
-                .order
-                .filter(|_| axis.directed)
-                .map(|order| match order {
-                    Sort::Ascending => "icons/chevron-up.svg",
-                    Sort::Descending => "icons/chevron-down.svg",
-                });
-
-            MenuItem::new(key, axis.label)
-                .selected(axis.order.is_some())
-                .when_some(arrow, MenuItem::icon)
-                .on_click(move |_, _, cx| rank(key, cx))
-        }));
+        .items(sort_items(axes, rank));
     Tool::new(SORTS, picker)
 }
 
@@ -72,6 +79,25 @@ pub(crate) fn filters(
     filter_fn: impl Fn(FilterChange, &mut App) + 'static,
     cx: &App,
 ) -> Tool {
+    Tool::new(
+        FILTERS,
+        filter_picker(
+            Picker::icon(FILTERS, group, "icons/funnel.svg").tooltip("tool-filters"),
+            sliders,
+            axes,
+            filter_fn,
+            cx,
+        ),
+    )
+}
+
+pub(crate) fn filter_picker(
+    picker: Picker,
+    sliders: &Sliders,
+    axes: Vec<Filter>,
+    filter_fn: impl Fn(FilterChange, &mut App) + 'static,
+    cx: &App,
+) -> Picker {
     let theme = *cx.theme();
     let narrowed = axes.iter().any(|axis| axis.narrowed());
     let filter_fn = Rc::new(filter_fn);
@@ -133,8 +159,7 @@ pub(crate) fn filters(
 
     let reset = filter_fn.clone();
 
-    let picker = Picker::icon(FILTERS, group, "icons/funnel.svg")
-        .tooltip("tool-filters")
+    picker
         .sticky()
         .width(Picker::WIDE)
         .tint(match narrowed {
@@ -146,8 +171,31 @@ pub(crate) fn filters(
         .item(
             MenuItem::new("filters-reset", i18n::t!("filter-reset"))
                 .on_click(move |_, _, cx| reset(FilterChange::Reset, cx)),
-        );
-    Tool::new(FILTERS, picker)
+        )
+}
+
+pub(crate) fn adjustments(group: &Popovers) -> Picker {
+    Picker::icon(FILTERS, group, "icons/sliders-horizontal.svg")
+        .name(format!(
+            "{} / {}",
+            i18n::t!("tool-filters"),
+            i18n::t!("tool-sort")
+        ))
+        .item(MenuItem::new("filter-heading", i18n::t!("tool-filters")).disabled())
+}
+
+pub(crate) fn combined(
+    picker: Picker,
+    axes: Vec<SortAxis>,
+    rank: impl Fn(&'static str, &mut App) + 'static,
+) -> Tool {
+    Tool::new(
+        FILTERS,
+        picker
+            .item(MenuItem::separator("sort-start"))
+            .item(MenuItem::new("sort-heading", i18n::t!("tool-sort")).disabled())
+            .items(sort_items(axes, rank)),
+    )
 }
 
 pub(crate) fn views(
