@@ -350,7 +350,9 @@ impl Render for Workspace {
         };
         let floating = PlayerBar::floating(window, cx);
         // A floating island has no bar to stop the page at, so it runs under it too.
-        let underlap = self.settings.read(cx).player_bar_translucent() || floating;
+        // Touch rows activate on press. Keep them out of the mini-player hit area.
+        let underlap = !cfg!(target_os = "android")
+            && (self.settings.read(cx).player_bar_translucent() || floating);
         let bottom = match underlap {
             true => bar_height,
             false => Pixels::ZERO,

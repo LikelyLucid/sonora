@@ -1058,7 +1058,7 @@ impl Render for PlayerBar {
             let track = self.playback.read(cx).shown_track(cx);
             let (at, total) = self.playback.read(cx).shown_time(cx);
             let progress = crate::shared::seek::fraction(at, total);
-            let bar = div().id("mobile-player");
+            let bar = div().id("mobile-player").occlude();
             #[cfg(target_os = "android")]
             let bar = bar.on_scroll(cx.listener(|this, event, window, cx| {
                 this.swipe.follow(

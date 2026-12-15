@@ -192,6 +192,9 @@ fn toggle(
         .ghost()
         .when(frosted, Button::frosted)
         .when(!big, Button::small)
+        .when(big && cfg!(target_os = "android"), |button| {
+            button.primary().size(gpui::px(60.)).rounded_full()
+        })
         .icon(icon)
         .tooltip_above(tooltip)
         .disabled(idle)

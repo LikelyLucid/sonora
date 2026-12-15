@@ -1014,6 +1014,83 @@ impl FullscreenView {
         )
     }
 
+    // Only reserve the taller player when a portrait cover has space above it.
+    fn stacked(&self, window: &Window) -> bool {
+        let size = window.viewport_size();
+        cfg!(target_os = "android")
+            && self.panel.is_none()
+            && size.height >= px(540.)
+            && size.height > size.width
+    }
+
+    fn player_foot(&self, window: &Window, cx: &App) -> Pixels {
+        if self.stacked(window) {
+            (window.viewport_size().height * 0.37).clamp(px(258.), px(326.))
+        } else {
+            PlayerBar::strip_height(window, cx) + Self::pill_height(cx) + px(PILL_LIFT * 2.)
+        }
+    }
+
+    fn stacked_bar(&self, window: &Window, cx: &mut Context<Self>) -> Stateful<Div> {
+        let theme = *cx.theme();
+        let track = self.playback.read(cx).shown_track(cx);
+        let title = track
+            .as_ref()
+            .map(|t| SharedString::from(t.name.clone()))
+            .unwrap_or_else(|| t!("player-nothing-playing"));
+        div()
+            .id("fullscreen-bar")
+            .occlude()
+            .h(self.player_foot(window, cx))
+            .px(px(24.))
+            .pb(px(22.))
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_between()
+            .on_click(|_, _, cx| cx.stop_propagation())
+            .child(
+                div()
+                    .w_full()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(Label::new(title).title().text_size(px(23.)).truncate())
+                            .children(track.as_ref().map(|t| {
+                                Label::new(t.artists.to_string())
+                                    .text_size(px(16.))
+                                    .text_color(theme.muted_foreground)
+                                    .truncate()
+                            })),
+                    )
+                    .child(LikeButton::new(track.as_ref(), &self.playback, cx)),
+            )
+            .child(self.seek(cx))
+            .child(self.transport_row("fullscreen-transport", true, cx))
+            .child(
+                div()
+                    .w_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .relative()
+                    .child(self.pill(cx))
+                    .child(
+                        div()
+                            .absolute()
+                            .right_0()
+                            .child(self.leave(0., false, true, cx)),
+                    ),
+            )
+    }
+
     /// The controls below `Room::Wide`, laid out by the player bar's own arrangement for this
     /// width, so the cover, the title, the transport, the seek bar, the volume and the leave
     /// button stand exactly where the bar's do and stay put as the player opens or closes, on
@@ -1136,7 +1213,11 @@ impl FullscreenView {
         let theme = *cx.theme();
         let muted = theme.muted_foreground;
         let empty = muted.opacity(0.3);
-        let text = theme.text(Text::Tiny);
+        let text = if cfg!(target_os = "android") {
+            px(13.)
+        } else {
+            theme.text(Text::Tiny)
+        };
         let playback = self.playback.read(cx);
         let streaming = playback.shown_listen_mode(cx).live();
         // a Session holding playback for a song this service lacks seeks nowhere either
@@ -1617,9 +1698,7 @@ impl Shell for FullscreenView {
         let metrics = cx.theme().metrics;
         let viewport = crate::chrome::Chrome::width(window);
         if !Room::of(viewport).fits(Room::Wide) {
-            return Footing::open(
-                PlayerBar::strip_height(window, cx) + px(PILL_LIFT) + Self::pill_height(cx),
-            );
+            return Footing::open(self.player_foot(window, cx) - px(PILL_LIFT));
         }
         if self.panel.is_none() {
             // The dock's band runs well above the controls in it, so the toasts stand on the
@@ -1713,7 +1792,7 @@ impl Render for FullscreenView {
         let foot = match (narrow, self.panel.is_some()) {
             (false, _) => Self::deck_foot(window, cx),
             (true, true) => PlayerBar::strip_height(window, cx),
-            (true, false) => PlayerBar::strip_height(window, cx) + pill + px(PILL_LIFT * 2.),
+            (true, false) => self.player_foot(window, cx),
         };
         let stack = theme.metrics.title_bar + rem * (COLUMN_GAP * 2.) + foot + meta;
         // The dock reserves the cap it clamps itself to while fading, and nothing at all once
@@ -2143,13 +2222,17 @@ impl Render for FullscreenView {
                 // bar does, over the page's side padding.
                 true => this
                     .child(
-                        self.bar(hide, idle, self.cover_room(switching, cx), window, cx)
-                            .absolute()
-                            .left_0()
-                            .right_0()
-                            .bottom_0(),
+                        if self.stacked(window) {
+                            self.stacked_bar(window, cx)
+                        } else {
+                            self.bar(hide, idle, self.cover_room(switching, cx), window, cx)
+                        }
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .bottom_0(),
                     )
-                    .when(hide < 1., |this| {
+                    .when(hide < 1. && !self.stacked(window), |this| {
                         this.child(self.floating(hide, window, cx))
                     })
                     .child(self.dock_zone(pill, window, cx))

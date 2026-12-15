@@ -800,8 +800,9 @@ impl TrackSource {
                     !mobile && self.names_artists(cell, track, cx)
                 },
                 |this| {
+                    // On touch the whole row plays. Artist navigation lives in the row menu.
                     this.under(ArtistsUnder::new(
-                        &track.artist_refs,
+                        if mobile { &[] } else { &track.artist_refs },
                         track.artists.clone(),
                         detail,
                         cell.tipped,
