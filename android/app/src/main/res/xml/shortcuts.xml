@@ -1,0 +1,14 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="connect_spotify" android:shortcutShortLabel="@string/connect_spotify">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.sonora.android"
+            android:targetClass="dev.gpui.mobile.GpuiInputActivity"
+            android:data="sonora://connect/spotify" />
+    </shortcut>
+    <shortcut android:shortcutId="player_pill" android:shortcutShortLabel="@string/player_pill">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.sonora.android"
+            android:targetClass="dev.gpui.mobile.GpuiInputActivity"
+            android:data="sonora://player/pill" />
+    </shortcut>
+</shortcuts>

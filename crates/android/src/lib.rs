@@ -7,6 +7,8 @@
 
 #[cfg(target_os = "android")]
 mod assets;
+#[cfg(target_os = "android")]
+mod system;
 
 #[cfg(target_os = "android")]
 mod android {
@@ -67,7 +69,11 @@ mod android {
         unsafe {
             std::env::set_var("HOME", &home);
             std::env::set_var("XDG_CONFIG_HOME", home.join(".config"));
-            std::env::set_var("XDG_DATA_HOME", home.join(".local/share"));
+            // Refresh grants belong on internal storage, outside shared media.
+            let private = android_app
+                .internal_data_path()
+                .expect("Android private files directory");
+            std::env::set_var("XDG_DATA_HOME", private.join("data"));
             std::env::set_var("XDG_CACHE_HOME", home.join(".cache"));
         }
 
@@ -90,7 +96,9 @@ mod android {
                         return;
                     }
                 };
-                let database = storage::Database::standard();
+                // Preserve the library and queue of existing installs while account
+                // grants use the internal XDG data directory.
+                let database = storage::Database::at(home.join(".local/share/sonora/state.sqlite"));
                 let spotify = Arc::new(
                     spotify::SpotifyProvider::from_env().with_browser_confirmation(|| {
                         i18n::t!("login-browser-confirmed").to_string()
@@ -216,12 +224,17 @@ mod android {
                 // is signed in, and the same session/library/playback entities the desktop uses
                 // scan it and update every screen.
                 let session = Sonora::global(cx).session.clone();
+                crate::system::install(cx);
                 let fresh = session.read(cx).local_paths().is_empty();
                 session.update(cx, |session, cx| {
                     if fresh {
                         session.add_local_folder(music_dir.clone(), cx);
                     }
-                    session.use_local(cx);
+                    if session.provider_slug().is_some() && !session.local_only() {
+                        session.restore(cx);
+                    } else {
+                        session.use_local(cx);
+                    }
                 });
 
                 cx.activate(true);

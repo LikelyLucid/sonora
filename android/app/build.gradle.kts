@@ -43,7 +43,7 @@ android {
 
     sourceSets {
         getByName("main") {
-            java.setSrcDirs(listOf(layout.buildDirectory.dir("generated/gpuiJava")))
+            java.setSrcDirs(listOf(layout.buildDirectory.dir("generated/gpuiJava"), "src/sonora/java"))
             jniLibs.srcDirs("src/main/jniLibs")
         }
     }

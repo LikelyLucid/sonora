@@ -745,6 +745,24 @@ fn write(path: &Path, stored: &Stored) -> Result<()> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn browser_return_requires_the_outstanding_state_and_exact_callback_path() {
+        let redirect = Url::parse("http://127.0.0.1:8989/login").unwrap();
+        for request in [
+            "GET /other?state=expected&code=test HTTP/1.1\r\n",
+            "GET /login?state=wrong&code=test HTTP/1.1\r\n",
+            "GET /login?state=expected&state=other&code=test HTTP/1.1\r\n",
+        ] {
+            assert!(callback_code(request, &redirect, "expected").is_none());
+        }
+        let returned = callback_code(
+            "GET /login?state=expected&code=test HTTP/1.1\r\n",
+            &redirect,
+            "expected",
+        );
+        assert!(matches!(returned,Some(Ok(code)) if code=="test"));
+    }
+
     #[tokio::test]
     async fn cancellation_keeps_the_rotated_grant_and_shares_the_new_token() -> Result<()> {
         let dir = tempfile::tempdir()?;

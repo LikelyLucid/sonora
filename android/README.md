@@ -62,6 +62,37 @@ adb shell am force-stop dev.sonora.android
 adb shell am start -n dev.sonora.android/dev.gpui.mobile.GpuiInputActivity
 ```
 
-This is an experimental build. It starts in local mode. System-wide MediaStore
-import, background media controls and streaming account flows are outside the
-verified local-library path. Uninstalling the app can remove its music directory.
+## Spotify and Android media controls
+
+Long-press the Sonora launcher icon and choose **Connect Spotify**, or open
+`sonora://connect/spotify` on the device. Confirm the prompt. Sonora starts its
+shared OAuth flow and opens Spotify in the browser. Keep the app running and
+finish in the same device's browser. The callback uses the device's loopback
+address and a fresh PKCE challenge and state. Return to Sonora after confirmation.
+Do not paste callback URLs or authorization codes into chat. The app restores
+the selected account on launch and keeps new grants in private internal storage.
+
+Starting playback publishes a media session and foreground playback notification.
+Android can show the title, artist, position and transport controls on its lock
+screen according to the device's privacy settings. Pausing for five minutes
+retires the service. The shared Rust player owns the queue.
+
+This is an experimental build. New installs start in local mode. Streaming
+after account approval still needs a live-account test. System-wide MediaStore
+import is outside the verified path. Uninstalling can remove the music directory.
+
+If you close the browser, choose **Connect Spotify** again to reopen the
+pending request. Cancel the prompt to discard it and start a fresh request.
+
+## Optional floating player
+
+Long-press the launcher icon and choose **Player pill** (or open
+`sonora://player/pill`). Choose **Enable**, grant Sonora permission to
+display over other apps, then return to Sonora. Play a track and go Home.
+Tap the title to expand, drag the timeline to seek, or choose **Playlists**
+to switch playback. Tap outside to collapse. Use the shortcut again to
+disable the player. The overlay permission can also be revoked in Settings.
+
+The pill uses an Android application overlay below the status bar. ColorOS
+controls the system Live Alerts area. This build does not register as an
+OPPO Live Alerts provider. Some apps and secure screens suppress overlays.

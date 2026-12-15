@@ -42,6 +42,7 @@ rustls.workspace = true
 # rquickjs-sys does not ship Android bindings; generate them with bindgen.
 rquickjs-sys = { version = "=0.12.2", features = ["bindgen"] }
 
+futures.workspace = true
 jni = "0.22"
 rustls-platform-verifier.workspace = true
 android-activity = { version = "0.6.1", features = ["native-activity"] }

@@ -7734,6 +7734,7 @@ dependencies = [
  "deezer",
  "dirs 7.0.0",
  "embed",
+ "futures",
  "gpui",
  "gpui-mobile",
  "i18n",

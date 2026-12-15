@@ -60,6 +60,7 @@ impl Account {
                 success_message,
                 |url| {
                     prompt(SignInPrompt::Url(url.to_owned()));
+                    #[cfg(not(target_os = "android"))]
                     open::that_in_background(url);
                 },
             );

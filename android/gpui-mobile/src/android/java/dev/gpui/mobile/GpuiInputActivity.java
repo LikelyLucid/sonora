@@ -56,6 +56,7 @@ public class GpuiInputActivity extends NativeActivity {
     }
 
     @Override protected void onStop() {
+        dev.sonora.android.PlaybackService.background();
         tracker.removeWindowLayoutInfoListener(layoutListener);
         tracker = null;
         nativeFold(0, 0, 0, 0);
@@ -85,8 +86,19 @@ public class GpuiInputActivity extends NativeActivity {
         }
         init(getApplicationContext());
         super.onCreate(state);
+        if (state == null) dev.sonora.android.PlaybackService.handleLink(this, getIntent());
         AccessibilityManager manager = (AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
         if (manager != null) manager.addAccessibilityStateChangeListener(a11yListener);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        dev.sonora.android.PlaybackService.refreshPill();
+    }
+
+    @Override protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        dev.sonora.android.PlaybackService.handleLink(this, intent);
     }
 
     @Override protected void onDestroy() {
