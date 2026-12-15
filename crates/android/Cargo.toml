@@ -1,0 +1,54 @@
+[package]
+name = "sonora-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "sonora_android"
+crate-type = ["cdylib"]
+
+[[bin]]
+name = "sonora-android-host"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+dirs.workspace = true
+log.workspace = true
+gpui.workspace = true
+i18n.workspace = true
+icons.workspace = true
+music.workspace = true
+apple.workspace = true
+deezer.workspace = true
+jellyfin.workspace = true
+local.workspace = true
+lyric-sources.workspace = true
+plex.workspace = true
+soundcloud.workspace = true
+spotify.workspace = true
+subsonic.workspace = true
+tidal.workspace = true
+youtube.workspace = true
+state.workspace = true
+storage.workspace = true
+router.workspace = true
+ui.workspace = true
+views.workspace = true
+rustls.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+# rquickjs-sys does not ship Android bindings; generate them with bindgen.
+rquickjs-sys = { version = "=0.12.2", features = ["bindgen"] }
+
+android-activity = { version = "0.6.1", features = ["native-activity"] }
+android_logger = "0.15"
+# The Android platform backend, vendored and patched for Sonora's GPUI fork.
+gpui-mobile = { path = "../../android/gpui-mobile", default-features = false }
+
+[build-dependencies]
+embed.workspace = true
+
+[lints]
+workspace = true

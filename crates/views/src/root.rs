@@ -1883,6 +1883,18 @@ impl Render for Root {
         let root = root.child(ui::lingers());
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
         let root = root.child(WindowFrame::new());
+        #[cfg(target_os = "android")]
+        let root = {
+            let safe = window.insets().effective();
+            div()
+                .size_full()
+                .bg(theme.background)
+                .pt(safe.top)
+                .pb(safe.bottom)
+                .pl(safe.left)
+                .pr(safe.right)
+                .child(root.size_full())
+        };
         root
     }
 }

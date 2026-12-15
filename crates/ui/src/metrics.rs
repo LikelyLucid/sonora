@@ -178,6 +178,12 @@ impl Metrics {
         let zoom = |design: f32| px((design * text / DESIGN).round());
         let roomy = |step: f32, lines: f32| px(step.max((text * lines).round()));
         let row = roomy(42., 2.4);
+        // Leave more room for tracks on phones while keeping the toolbar easy to tap.
+        let (inset, cover, title_bar) = if cfg!(target_os = "android") {
+            (16., 96., 48.)
+        } else {
+            (24., 140., 36.)
+        };
 
         Self {
             row,
@@ -188,15 +194,15 @@ impl Metrics {
             table_art: rows.shows_art(),
             header: px((row / px(1.) * HEADER).round()),
             pad: px(8.),
-            inset: px(24.),
+            inset: px(inset),
             control: roomy(32., 2.),
             control_small: roomy(26., 1.7),
             field: roomy(36., 2.6),
-            title_bar: roomy(36., 2.4),
+            title_bar: roomy(title_bar, 2.4),
             player_bar: roomy(76., 5.),
             list_row: roomy(52., 3.2),
             thumb: px(34.),
-            cover: px(140.),
+            cover: px(cover),
             page: px(1280.),
         }
     }
