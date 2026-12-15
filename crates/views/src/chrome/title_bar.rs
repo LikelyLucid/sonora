@@ -216,8 +216,20 @@ impl TitleBar {
                 .children(tiles)
                 .into_any_element();
         }
+        let navigation = self.navigation.read(cx);
+        let back = navigation.can_go_back();
+        let forward = navigation.can_go_forward();
         let drawn = panels::items(slot, cx)
             .into_iter()
+            .filter(|item| {
+                !cfg!(target_os = "android")
+                    || match item {
+                        Item::Back => back,
+                        Item::Forward => forward,
+                        Item::Refresh => false,
+                        _ => true,
+                    }
+            })
             .map(|item| {
                 let element = match item {
                     Item::Refresh => self.refresh(slot, turn, window, cx),
@@ -618,7 +630,7 @@ impl Render for TitleBar {
                     .gap(panels::spacing(window))
                     .items_center()
                     .when(navigation, |this| this.child(start))
-                    .when(dev_badge_shown(), |this| {
+                    .when(!cfg!(target_os = "android") && dev_badge_shown(), |this| {
                         this.child(div().min_w_0().child(dev_badge()))
                     })
                     .child(div().flex_1())

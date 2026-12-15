@@ -824,7 +824,7 @@ impl PlayerBar {
     /// Whether the title and artist show beside the cover, which needs a window from
     /// `Room::Snug` up.
     pub(crate) fn shows_track(window: &Window) -> bool {
-        Chrome::window_room(window).fits(Room::Snug)
+        cfg!(target_os = "android") || Chrome::window_room(window).fits(Room::Snug)
     }
 
     /// Gives `base` the bar's ground: the frosted surface or the secondary colour the settings
@@ -979,7 +979,7 @@ impl PlayerBar {
                         .w_full()
                         .child(div().flex_1().min_w_0().child(seek))
                         .children(tools)
-                        .child(sound)
+                        .when(!cfg!(target_os = "android"), |row| row.child(sound))
                         .child(corner),
                 ),
             (false, PlayerBarLayout::Compact) => base

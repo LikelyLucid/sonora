@@ -374,6 +374,7 @@ pub(crate) struct PageHero {
     /// A glyph laid over the cover, see [`PageHero::glyph`].
     glyph: Option<SharedString>,
     accent: bool,
+    inline: bool,
     eyebrow: Option<SharedString>,
     meta: Option<AnyElement>,
     actions: Option<AnyElement>,
@@ -397,6 +398,7 @@ impl PageHero {
             fallback: None,
             glyph: None,
             accent: false,
+            inline: false,
             eyebrow: None,
             meta: None,
             actions: None,
@@ -478,6 +480,12 @@ impl PageHero {
         self
     }
 
+    /// Keep the heading and its actions on one line without a cover or metadata.
+    pub(crate) fn inline(mut self) -> Self {
+        self.inline = true;
+        self
+    }
+
     pub(crate) fn eyebrow(mut self, eyebrow: impl Into<SharedString>) -> Self {
         self.eyebrow = Some(eyebrow.into());
         self
@@ -519,7 +527,7 @@ impl PageHero {
 }
 
 impl RenderOnce for PageHero {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
 
         let art = theme.metrics.cover;
@@ -538,17 +546,18 @@ impl RenderOnce for PageHero {
             .flex_none()
             .items_end()
             .gap(COVER_GAP)
-            .pb_6();
+            .when(self.inline, |row| row.items_center().pb_3())
+            .when(!self.inline, |row| row.pb_6());
         let column = div()
             .flex()
             .flex_col()
             .flex_1()
             .min_w_0()
-            .min_h(art)
+            .when(!self.inline, |column| column.min_h(art))
             .justify_end()
             .gap_2()
             .line_height(relative(LEADING))
-            .children(self.eyebrow.map(|eyebrow| {
+            .children(self.eyebrow.filter(|_| !self.inline).map(|eyebrow| {
                 div()
                     .when_some(shadow, |this, shadow| this.text_shadow(shadow))
                     .child(Label::new(eyebrow).eyebrow().spoken("hero-eyebrow"))
@@ -585,7 +594,7 @@ impl RenderOnce for PageHero {
         }
 
         row.when_some(self.pin, |hero, pin| hero.pin(pin))
-            .child({
+            .children((!self.inline).then(|| {
                 let preview = self.cover_preview;
                 let artwork = |url| {
                     Artwork::new(url)
@@ -657,7 +666,7 @@ impl RenderOnce for PageHero {
                         .into_any_element(),
                     None => cover.child(artwork).into_any_element(),
                 }
-            })
+            }))
             .child(
                 column
                     .child(
@@ -705,13 +714,20 @@ impl RenderOnce for PageHero {
                                 )
                             }),
                     )
-                    .children(self.meta.map(|meta| {
+                    .children(self.meta.filter(|_| !self.inline).map(|meta| {
                         div()
                             .when_some(shadow, |this, shadow| this.text_shadow(shadow))
                             .child(meta)
                     }))
-                    .children(self.actions.map(|actions| div().pt_1().child(actions))),
+                    .when(!self.inline, |column| {
+                        column.children(
+                            self.actions
+                                .take()
+                                .map(|actions| div().pt_1().child(actions)),
+                        )
+                    }),
             )
+            .children(self.actions)
     }
 }
 

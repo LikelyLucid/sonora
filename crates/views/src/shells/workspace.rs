@@ -98,6 +98,19 @@ impl Workspace {
         let sidebar = cx.new(SidebarLeft::new);
         let sidebar_right = cx.new(|cx| SidebarRight::new(queue.clone(), playback.clone(), cx));
         let player_bar = cx.new(|cx| PlayerBar::new(playback.clone(), queue, cx));
+        // Rebuild the workspace only when the phone player enters or leaves, not on each tick.
+        #[cfg(target_os = "android")]
+        {
+            let mut visible = playback.read(cx).shown_track(cx).is_some();
+            cx.observe(&playback, move |_, playback, cx| {
+                let shown = playback.read(cx).shown_track(cx).is_some();
+                if shown != visible {
+                    visible = shown;
+                    cx.notify();
+                }
+            })
+            .detach();
+        }
         // The island holds still under the pointer and moves on once it leaves.
         cx.subscribe(&player_bar, |_, _, _: &Held, cx| cx.notify())
             .detach();
@@ -310,7 +323,17 @@ impl Render for Workspace {
 
         Chrome::publish((left, left_target), (right, right_target), reserved, cx);
         let covered = self.sidebar_right.read(cx).covers_content(window);
-        let bar_height = PlayerBar::height(window, cx);
+        let show_player = !cfg!(target_os = "android")
+            || Sonora::global(cx)
+                .playback
+                .read(cx)
+                .shown_track(cx)
+                .is_some();
+        let bar_height = if show_player {
+            PlayerBar::height(window, cx)
+        } else {
+            Pixels::ZERO
+        };
         let floating = PlayerBar::floating(window, cx);
         // A floating island has no bar to stop the page at, so it runs under it too.
         let underlap = self.settings.read(cx).player_bar_translucent() || floating;
@@ -623,7 +646,7 @@ impl Render for Workspace {
                     .child(sidebar_right)
                     .when(overlay, |this| this.child(self.sidebar.clone())),
             )
-            .child(
+            .children(show_player.then(|| {
                 div()
                     .relative()
                     .map(|bar| match (island, underlap) {
@@ -638,8 +661,8 @@ impl Render for Workspace {
                             .clone()
                             .cached(StyleRefinement::default().w_full().h(bar_height))
                             .island(),
-                    ),
-            )
+                    )
+            }))
             // Deferred so the cards sit above the sidebars' resize grips. The root draws the
             // dialogs after the shell, so those still cover them.
             .child(deferred(self.notice.clone()))

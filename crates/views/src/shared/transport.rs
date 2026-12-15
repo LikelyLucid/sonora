@@ -114,16 +114,17 @@ impl RenderOnce for Transport {
         let (playback, big) = (&self.playback, self.big);
         let frosted = big && ambient::shown(cx);
         let waiting = waiting(cx);
+        let modes = big || !cfg!(target_os = "android");
 
         div()
             .flex()
             .items_center()
             .gap_2()
-            .child(shuffle(playback, frosted, cx))
+            .when(modes, |row| row.child(shuffle(playback, frosted, cx)))
             .child(previous(playback, frosted, waiting.as_ref(), cx))
             .child(toggle(playback, big, frosted, waiting.as_ref(), cx))
             .child(next(playback, frosted, waiting.as_ref(), cx))
-            .child(repeat(playback, frosted, cx))
+            .when(modes, |row| row.child(repeat(playback, frosted, cx)))
     }
 }
 

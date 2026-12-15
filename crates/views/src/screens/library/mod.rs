@@ -736,6 +736,7 @@ impl LibraryView {
         };
 
         PageHero::new("library-hero", title)
+            .when(cfg!(target_os = "android"), PageHero::inline)
             .fallback(icon)
             .accent()
             .when(Stage::shown(cx), PageHero::shadowed)
