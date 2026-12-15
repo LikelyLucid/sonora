@@ -196,6 +196,12 @@ impl Workspace {
     }
 
     #[cfg(target_os = "android")]
+    pub fn pinned_navigation(&self, cx: &App) -> bool {
+        let sidebar = self.sidebar.read(cx);
+        sidebar.is_open() && !sidebar.overlays()
+    }
+
+    #[cfg(target_os = "android")]
     pub fn drawer_open(&self, cx: &App) -> bool {
         let sidebar = self.sidebar.read(cx);
         sidebar.overlays() && sidebar.is_open()

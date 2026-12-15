@@ -337,6 +337,10 @@ impl TitleBar {
     /// stored guest session, offline, a way to manage them, then Settings. Guest mode
     /// itself starts from its provider's sign-in.
     fn account(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        self.account_button(false, cx)
+    }
+
+    fn account_button(&self, label: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let session = Sonora::global(cx).session.clone();
         let mut infos: Vec<ProviderInfo> = Vec::new();
         let mut offline = None;
@@ -442,27 +446,31 @@ impl TitleBar {
             .occlude()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
-                Picker::icon("account", &self.popovers, "icons/circle-user-round.svg")
-                    .tooltip("tool-account")
-                    .name(t!("tool-account"))
-                    .width(Picker::REGULAR)
-                    .items(own)
-                    .items(own_rule)
-                    .items(services)
-                    .item(MenuItem::separator("account-services"))
-                    .item(
-                        MenuItem::new("account-manage", t!("account-manage"))
-                            .icon("icons/user-round.svg")
-                            .on_click(|_, _, cx| {
-                                navigate(Destination::Settings(SettingsPage::Accounts), cx)
-                            }),
-                    )
-                    .item(MenuItem::separator("account-pages"))
-                    .item(
-                        MenuItem::new("account-settings", t!("nav-settings"))
-                            .icon("icons/settings.svg")
-                            .on_click(|_, _, cx| open_settings(cx)),
-                    ),
+                (if label {
+                    Picker::plain("account", &self.popovers, t!("tool-account")).ghost()
+                } else {
+                    Picker::icon("account", &self.popovers, "icons/circle-user-round.svg")
+                })
+                .tooltip("tool-account")
+                .name(t!("tool-account"))
+                .width(Picker::REGULAR)
+                .items(own)
+                .items(own_rule)
+                .items(services)
+                .item(MenuItem::separator("account-services"))
+                .item(
+                    MenuItem::new("account-manage", t!("account-manage"))
+                        .icon("icons/user-round.svg")
+                        .on_click(|_, _, cx| {
+                            navigate(Destination::Settings(SettingsPage::Accounts), cx)
+                        }),
+                )
+                .item(MenuItem::separator("account-pages"))
+                .item(
+                    MenuItem::new("account-settings", t!("nav-settings"))
+                        .icon("icons/settings.svg")
+                        .on_click(|_, _, cx| open_settings(cx)),
+                ),
             )
     }
 
@@ -507,6 +515,39 @@ impl TitleBar {
 impl Render for TitleBar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.keep_provider_menus(cx);
+        // Android mounts these controls only when More is open.
+        if cfg!(target_os = "android") {
+            return div()
+                .id("mobile-tools")
+                .role(Role::Toolbar)
+                .w_full()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .px_3()
+                .py_2()
+                .bg(cx.theme().muted)
+                .border_t_1()
+                .border_color(cx.theme().border)
+                .when_some(self.options.content.clone(), |panel, tools| {
+                    panel.child(div().flex().w_full().items_center().child(tools))
+                })
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            Button::new("mobile-settings")
+                                .ghost()
+                                .icon("icons/settings.svg")
+                                .label(t!("nav-settings"))
+                                .on_click(|_, _, cx| open_settings(cx)),
+                        )
+                        .child(self.account_button(true, cx)),
+                )
+                .child(self.downloads.clone());
+        }
         panels::animate(window, cx);
         let turn = self.turn(window, cx);
         let start = self.items(Slot::TitleStart, turn, window, cx);

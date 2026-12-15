@@ -761,7 +761,10 @@ impl TrackSource {
             true => Some(LocalBadge::new(cell.row).into_any_element()),
             false => download_mark(cell, track, cx),
         };
-        let inline = !self.show_header(cx)
+        let mobile = !self.show_header(cx);
+        let illustrated = mobile && cx.theme().metrics.table_art;
+        let inline = mobile
+            && !illustrated
             && !track.artists.is_empty()
             && !self.credits_page_artists(track, cx);
         let name = if inline {
@@ -770,8 +773,11 @@ impl TrackSource {
             track.name.clone()
         };
         TitleCell::new(cell, name)
-            .when(!self.show_header(cx), |title| {
-                title.mobile(self.now_playing(cell.row, cx).is_some())
+            .when(mobile, |title| {
+                title.mobile(self.now_playing(cell.row, cx).is_some(), track.duration)
+            })
+            .when(illustrated, |title| {
+                title.mobile_artwork(track.cover.clone(), track.duration)
             })
             .when(inline, |this| {
                 this.subtitle(
@@ -788,7 +794,11 @@ impl TrackSource {
             .when_some(color, TitleCell::color)
             .when(track.explicit, |this| this.explicit(t!("song-explicit")))
             .when(
-                self.show_header(cx) && self.names_artists(cell, track, cx),
+                if illustrated {
+                    !track.artists.is_empty()
+                } else {
+                    !mobile && self.names_artists(cell, track, cx)
+                },
                 |this| {
                     this.under(ArtistsUnder::new(
                         &track.artist_refs,
@@ -845,7 +855,7 @@ impl TrackSource {
         let library = self.is_liked.as_ref()?;
         let id = track.id.clone()?;
         // on a saved shelf every listed track is a favorite, so the heart would say nothing
-        if self.shelved && !self.catalog(Shelf::of_track(&id), cx) {
+        if !cfg!(target_os = "android") && self.shelved && !self.catalog(Shelf::of_track(&id), cx) {
             return None;
         }
         let theme = *cx.theme();
@@ -874,9 +884,10 @@ impl TrackSource {
                 })
                 .tint(match saved {
                     true => theme.primary,
+                    false if cfg!(target_os = "android") => theme.muted_foreground,
                     false => theme.muted_foreground.opacity(SETTLED),
                 })
-                .when(!saved, |this| {
+                .when(!saved && !cfg!(target_os = "android"), |this| {
                     this.invisible()
                         .group_hover(ROW_GROUP, |style| style.visible())
                 })
@@ -954,12 +965,12 @@ impl TableSource for TrackSource {
         self.provider.tracks(cx).len()
     }
 
-    fn show_header(&self, cx: &App) -> bool {
-        !cfg!(target_os = "android") || self.stations || cx.theme().metrics.table_art
+    fn show_header(&self, _: &App) -> bool {
+        !cfg!(target_os = "android") || self.stations
     }
 
     fn display_column(&self, field: TrackField, cx: &App) -> bool {
-        self.show_header(cx) || matches!(field, TrackField::Title | TrackField::Duration)
+        self.show_header(cx) || field == TrackField::Title
     }
 
     /// A list that comes in the order it was added shows no Date added column, even once a
@@ -1238,7 +1249,8 @@ impl TableSource for TrackSource {
     /// artwork, which has no artist column and names a guest artist under the title. Text-only
     /// compact rows stay one line everywhere, album pages included.
     fn tall(&self, metrics: &Metrics) -> bool {
-        metrics.stacks || (self.album.is_some() && metrics.table_art)
+        metrics.stacks
+            || ((cfg!(target_os = "android") || self.album.is_some()) && metrics.table_art)
     }
 
     fn context_menu(&self, rows: &[usize], visible: &[TrackField], cx: &App) -> Option<Menu> {

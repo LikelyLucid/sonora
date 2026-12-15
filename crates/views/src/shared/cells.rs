@@ -548,6 +548,8 @@ impl RenderOnce for LocalBadge {
 #[derive(IntoElement)]
 pub(crate) struct TitleCell {
     mobile: bool,
+    compact_duration: Option<Duration>,
+    artwork: Option<(Option<Arc<str>>, Duration)>,
     current: bool,
     cell: Cell<()>,
     value: SharedString,
@@ -564,6 +566,8 @@ impl TitleCell {
         Self {
             cell: cell.bare(),
             mobile: false,
+            compact_duration: None,
+            artwork: None,
             current: false,
             value: value.into(),
             subtitle: None,
@@ -575,7 +579,13 @@ impl TitleCell {
         }
     }
 
-    pub(crate) fn mobile(mut self, current: bool) -> Self {
+    pub(crate) fn mobile_artwork(mut self, cover: Option<Arc<str>>, duration: Duration) -> Self {
+        self.artwork = Some((cover, duration));
+        self
+    }
+
+    pub(crate) fn mobile(mut self, current: bool, duration: Duration) -> Self {
+        self.compact_duration = (!duration.is_zero()).then_some(duration);
         self.mobile = true;
         self.current = current;
         self
@@ -636,6 +646,71 @@ impl RenderOnce for TitleCell {
                 },
             );
 
+        // A single flexible column keeps the title clear of the desktop index,
+        // badges and hover controls. The second line owns all track metadata.
+        if let Some((cover, duration)) = self.artwork {
+            let theme = cx.theme();
+            let ink = if self.current {
+                theme.status_info
+            } else {
+                self.color.unwrap_or(theme.foreground)
+            };
+            let meta = div()
+                .flex()
+                .items_center()
+                .min_w_0()
+                .gap_1()
+                .children(self.status)
+                .when_some(self.explicit, |line, label| {
+                    line.child(
+                        div()
+                            .id(("explicit-badge", row))
+                            .role(Role::Image)
+                            .aria_label(label)
+                            .flex_none()
+                            .child(Badge::explicit()),
+                    )
+                })
+                .when_some(self.under, |line, artists| {
+                    line.child(div().flex_1().min_w_0().child(artists))
+                })
+                .when(!duration.is_zero(), |line| {
+                    line.child(
+                        div()
+                            .flex_none()
+                            .text_size(theme.text(Text::Label).max(px(13.)))
+                            .text_color(theme.muted_foreground)
+                            .child(clock(duration)),
+                    )
+                });
+            return self
+                .cell
+                .middle()
+                .pl(px(16.))
+                .pr(px(8.))
+                .gap(px(12.))
+                .child(Artwork::new(cover).id(("track-cover", row)).size(px(48.)))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(3.))
+                        .child(
+                            div()
+                                .text_size(theme.font_size.max(px(16.)))
+                                .line_height(relative(1.25))
+                                .font_weight(gpui::FontWeight::MEDIUM)
+                                .text_color(ink)
+                                .child(text),
+                        )
+                        .child(meta),
+                )
+                .children(self.liked)
+                .into_any_element();
+        }
+
         let color = self.color;
         let top = match self.under.is_some() {
             // the line is exactly as tall as its text, so a badge or the heart button beside the
@@ -654,7 +729,7 @@ impl RenderOnce for TitleCell {
             .flex()
             .items_center()
             .gap_1p5()
-            .when(self.mobile, |row| row.pl_4())
+            .when(self.mobile, |row| row.pl(px(16.)).pr(px(8.)))
             .when(self.current, |row| {
                 row.text_color(cx.theme().status_info).child(
                     svg()
@@ -664,7 +739,7 @@ impl RenderOnce for TitleCell {
                         .flex_none(),
                 )
             })
-            .child(text)
+            .child(text.when(self.mobile, |title| title.flex_1()))
             .when_some(self.explicit, |this, label| {
                 this.child(
                     div()
@@ -676,6 +751,15 @@ impl RenderOnce for TitleCell {
                 )
             })
             .children(self.status)
+            .when_some(self.compact_duration, |row, duration| {
+                row.child(
+                    div()
+                        .flex_none()
+                        .text_size(cx.theme().text(Text::Label))
+                        .text_color(cx.theme().muted_foreground)
+                        .child(clock(duration)),
+                )
+            })
             .children(self.liked);
 
         let Some(under) = self.under else {
@@ -724,7 +808,11 @@ impl RenderOnce for ArtistsUnder {
             // not clipped, since the tight line would cut off the underline of a hovered link,
             // and the links fit their own width
             .flex()
-            .text_size(cx.theme().text(Text::Small))
+            .text_size(if cfg!(target_os = "android") {
+                cx.theme().text(Text::Body).max(px(14.))
+            } else {
+                cx.theme().text(Text::Small)
+            })
             .line_height(relative(STACKED_LEADING))
             .child(self.links)
     }

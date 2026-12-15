@@ -2636,6 +2636,34 @@ impl<S: TableSource> TableState<S> {
             .when(look.selected, |this| this.bg(theme.table_active))
     }
 
+    fn open_row_menu(
+        &mut self,
+        row: usize,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.delegate.holds(row) {
+            self.delegate.pick(row, false, false);
+        }
+        let rows = self.delegate.picked();
+        let visible = self.delegate.visible();
+        if self
+            .delegate
+            .source
+            .context_menu(&rows, &visible, cx)
+            .is_some()
+        {
+            self.delegate.source.context_menu_will_open(&rows, cx);
+            window.focus(&self.focus.clone(), cx);
+            window.prevent_default();
+            cx.stop_propagation();
+            self.column_menu = None;
+            self.context_menu = Some(OpenMenu::new(rows, position, &self.delegate.source, cx));
+            cx.notify();
+        }
+    }
+
     /// The row `look` describes, filling the row view that draws it. A grounded row paints its
     /// own ground under its cells, otherwise [`Self::ground`] paints it, and the row hears the
     /// pointer for the light there through `glow`.
@@ -2764,30 +2792,7 @@ impl<S: TableSource> TableState<S> {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                    if !this.delegate.holds(row) {
-                        this.delegate.pick(row, false, false);
-                    }
-                    let rows = this.delegate.picked();
-                    let visible = this.delegate.visible();
-                    if this
-                        .delegate
-                        .source
-                        .context_menu(&rows, &visible, cx)
-                        .is_some()
-                    {
-                        this.delegate.source.context_menu_will_open(&rows, cx);
-                        window.focus(&this.focus.clone(), cx);
-                        window.prevent_default();
-                        cx.stop_propagation();
-                        this.column_menu = None;
-                        this.context_menu = Some(OpenMenu::new(
-                            rows,
-                            event.position,
-                            &this.delegate.source,
-                            cx,
-                        ));
-                        cx.notify();
-                    }
+                    this.open_row_menu(row, event.position, window, cx);
                 }),
             )
             .when(look.grounded, |this| {
@@ -2800,6 +2805,43 @@ impl<S: TableSource> TableState<S> {
                 ))
             })
             .children(cells)
+            .when(cfg!(target_os = "android"), |element| {
+                // Claim a long press before GPUI can turn its release into a tap.
+                // Hit testing respects the scroll clip and any sheet above this row.
+                let table = cx.weak_entity();
+                element.child(
+                    gpui::canvas(
+                        |bounds, window, _| {
+                            window.insert_hitbox(bounds, gpui::HitboxBehavior::Normal)
+                        },
+                        move |_, hitbox, window, _| {
+                            window.on_mouse_event(
+                                move |event: &gpui::LongPressEvent, phase, window, cx| {
+                                    if phase.bubble()
+                                        && event.phase == gpui::TouchPhase::Started
+                                        && !window.default_prevented()
+                                        && hitbox.is_hovered_at(event.start_position, window)
+                                    {
+                                        table
+                                            .update(cx, |table, cx| {
+                                                table.open_row_menu(
+                                                    row,
+                                                    event.start_position,
+                                                    window,
+                                                    cx,
+                                                );
+                                            })
+                                            .ok();
+                                    }
+                                },
+                            );
+                        },
+                    )
+                    .absolute()
+                    .inset_0()
+                    .size_full(),
+                )
+            })
             .children(marker.map(|edge| drop_marker(edge, cx)))
             .into_any_element()
     }

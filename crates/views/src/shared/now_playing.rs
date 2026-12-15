@@ -32,7 +32,12 @@ pub(crate) fn track_details<V: 'static>(
 ) -> gpui::Div {
     let theme = cx.theme();
     let muted = theme.muted_foreground;
-    let artists = theme.text(ui::Text::Small);
+    let mobile = cfg!(target_os = "android") && !centered;
+    let artists = theme.text(if mobile {
+        ui::Text::Label
+    } else {
+        ui::Text::Small
+    });
     let explicit = track.is_some_and(|track| track.explicit);
     let recommended = track.is_some()
         && playback
@@ -83,6 +88,7 @@ pub(crate) fn track_details<V: 'static>(
             this.child(div().flex_none().child(Badge::explicit()))
         })
         .child(LikeButton::new(track, playback, cx));
+    let mut trailing = None;
     let headline = match centered {
         true => {
             // Equal clearance on both sides keeps the title itself centered. Actions sit
@@ -124,13 +130,22 @@ pub(crate) fn track_details<V: 'static>(
             .gap_1()
             .when(recommended, |this| this.child(Sparkle::new()))
             .child(title)
-            .child(actions),
+            .map(|line| {
+                if mobile {
+                    trailing = Some(actions);
+                    line.text_size(theme.text(ui::Text::Body).max(gpui::px(15.)))
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                } else {
+                    line.child(actions)
+                }
+            }),
     };
-    div()
+    let details = div()
         .flex()
         .flex_col()
         .line_height(gpui::relative(ui::STACKED_LEADING))
         .gap_1p5()
+        .when(mobile, |block| block.gap_1())
         // Both lines stretch to the block's width and centre their own content, since a line
         // centred by the block takes its whole text's width and runs past the block.
         .justify_center()
@@ -153,7 +168,16 @@ pub(crate) fn track_details<V: 'static>(
                     .truncate(),
                 )
             },
-        )
+        );
+    match trailing {
+        Some(actions) => div()
+            .flex()
+            .w_full()
+            .items_center()
+            .child(details)
+            .child(actions),
+        None => details,
+    }
 }
 
 /// The page the title of `track` opens: the song's own where its provider's songs stand on their

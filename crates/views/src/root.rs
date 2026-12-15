@@ -188,6 +188,8 @@ enum Ground {
 pub struct Root {
     #[cfg(target_os = "android")]
     companion: Option<Entity<Companion>>,
+    #[cfg(target_os = "android")]
+    mobile_tools: bool,
     session: Entity<Session>,
     playback: Entity<Playback>,
     io: Io,
@@ -441,6 +443,8 @@ impl Root {
         let mut root = Self {
             #[cfg(target_os = "android")]
             companion: None,
+            #[cfg(target_os = "android")]
+            mobile_tools: false,
             session,
             playback,
             io,
@@ -1137,6 +1141,10 @@ impl Root {
     }
 
     fn show(&mut self, destination: Destination, cx: &mut Context<Self>) {
+        #[cfg(target_os = "android")]
+        {
+            self.mobile_tools = false;
+        }
         clear_listing(cx);
         let opening = matches!(destination, Destination::Fullscreen);
         if opening != matches!(self.view, RootView::Fullscreen) {
@@ -1416,6 +1424,7 @@ impl Root {
         use gpui::{accesskit::Role, px, svg};
         let theme = *cx.theme();
         let selected = match router::trail(cx).read(cx).current() {
+            _ if self.mobile_tools => 3,
             Destination::Home => 0,
             Destination::Search => 1,
             _ => 2,
@@ -1432,6 +1441,7 @@ impl Root {
                     ("nav-home", "icons/house.svg"),
                     ("nav-search", "icons/search.svg"),
                     ("sidebar-library", "icons/library-big.svg"),
+                    ("common-more", "icons/ellipsis.svg"),
                 ]
                 .into_iter()
                 .enumerate()
@@ -1474,19 +1484,14 @@ impl Root {
                             if drawer {
                                 this.toggle_sidebar(cx);
                             }
+                            this.mobile_tools = index == 3 && !this.mobile_tools;
                             match index {
                                 0 => navigate(Destination::Home, cx),
                                 1 => this.open_search(cx),
-                                _ if !drawer
-                                    && matches!(
-                                        router::trail(cx).read(cx).current(),
-                                        Destination::Library(_)
-                                    ) =>
-                                {
-                                    this.toggle_sidebar(cx)
-                                }
-                                _ => navigate(Destination::Library(LibraryTab::Songs), cx),
+                                2 if !drawer => this.toggle_sidebar(cx),
+                                _ => {}
                             }
+                            cx.notify();
                         }))
                 }),
             )
@@ -1710,7 +1715,11 @@ impl Render for Root {
         // The shell on its way out keeps the theme it wore, so a light workspace stays light
         // under the dark fullscreen coming in and the dark player stays dark over the workspace.
         let parted = self.parted.unwrap_or(theme);
-        let bar = ui::snapped(theme.metrics.title_bar, window);
+        let bar = if cfg!(target_os = "android") {
+            Pixels::ZERO
+        } else {
+            ui::snapped(theme.metrics.title_bar, window)
+        };
         // While fullscreen opens, the workspace it leaves stays whole under the title bar and the
         // player's ground fades in over it. gpui fades each primitive on its own rather than a
         // subtree as one, so fading the workspace out instead would keep its stacked panels
@@ -1946,60 +1955,77 @@ impl Render for Root {
             })
             // The bar only changes when it is told to, so a frame drawn for the lyrics or the
             // progress bar replays it rather than building it again.
-            .child(
-                div()
-                    .w_full()
-                    .flex_none()
-                    // A see-through workspace's bar paints its own ground, so it fades in with
-                    // the rest of the workspace rather than standing whole under the player
-                    // leaving.
-                    .when(hidden > 0. && grounded, |this| {
-                        this.opacity(stacked(hidden, parted.background.a))
-                    })
-                    .child(
-                        self.title_bar.clone().cached(
-                            StyleRefinement::default()
-                                .w_full()
-                                .h(ui::snapped(theme.metrics.title_bar, window))
-                                .flex_none(),
+            .when(!cfg!(target_os = "android"), |root| {
+                root.child(
+                    div()
+                        .w_full()
+                        .flex_none()
+                        // A see-through workspace's bar paints its own ground, so it fades in with
+                        // the rest of the workspace rather than standing whole under the player
+                        // leaving.
+                        .when(hidden > 0. && grounded, |this| {
+                            this.opacity(stacked(hidden, parted.background.a))
+                        })
+                        .child(
+                            self.title_bar.clone().cached(
+                                StyleRefinement::default()
+                                    .w_full()
+                                    .h(ui::snapped(theme.metrics.title_bar, window))
+                                    .flex_none(),
+                            ),
                         ),
-                    ),
-            )
+                )
+            })
             .when(!show_sign_in, |this| this.child(shell));
         #[cfg(target_os = "android")]
-        let root = root.when(
-            !show_sign_in
-                && matches!(self.view, RootView::Workspace)
-                && crate::chrome::Chrome::width(window) < gpui::px(600.)
-                && crate::chrome::Chrome::player_pane(window) == Pixels::ZERO,
-            |root| root.child(self.mobile_tabs(cx)),
-        );
+        let root = root
+            .on_action(cx.listener(|this, _: &crate::chrome::ToggleTools, _, cx| {
+                this.mobile_tools = !this.mobile_tools;
+                cx.notify();
+            }))
+            .when(
+                !show_sign_in && matches!(self.view, RootView::Workspace),
+                |root| {
+                    let tabs = !self.shells.workspace.read(cx).pinned_navigation(cx);
+                    root.when(self.mobile_tools, |root| root.child(self.title_bar.clone()))
+                        .when(tabs, |root| root.child(self.mobile_tabs(cx)))
+                },
+            );
         // The Android platform maps Back to Escape. Give focused controls first
         // refusal, then close the drawer or walk history before leaving the app.
         #[cfg(target_os = "android")]
-        let root = root.on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
-            if event.keystroke.key != "escape" || this.signing_in {
-                return;
-            }
-            if matches!(this.view, RootView::Fullscreen) {
-                this.toggle_fullscreen(cx);
-            } else if window
-                .context_stack()
-                .iter()
-                .any(|context| context.contains(INPUT_CONTEXT))
-            {
-                this.dismiss(window, cx);
-            } else if matches!(this.view, RootView::Workspace)
-                && this.shells.workspace.read(cx).drawer_open(cx)
-            {
-                this.toggle_sidebar(cx);
-            } else if router::trail(cx).read(cx).can_go_back() {
-                back(cx);
-            } else {
-                return;
-            }
-            cx.stop_propagation();
-        }));
+        let root = root.on_key_down(cx.listener(
+            move |this, event: &gpui::KeyDownEvent, window, cx| {
+                if event.keystroke.key != "escape" || this.signing_in {
+                    return;
+                }
+                if ui::dismiss_menu(window, cx) {
+                    cx.stop_propagation();
+                    return;
+                }
+                if this.mobile_tools {
+                    this.mobile_tools = false;
+                    cx.notify();
+                } else if matches!(this.view, RootView::Fullscreen) {
+                    this.toggle_fullscreen(cx);
+                } else if window
+                    .context_stack()
+                    .iter()
+                    .any(|context| context.contains(INPUT_CONTEXT))
+                {
+                    this.dismiss(window, cx);
+                } else if matches!(this.view, RootView::Workspace)
+                    && this.shells.workspace.read(cx).drawer_open(cx)
+                {
+                    this.toggle_sidebar(cx);
+                } else if router::trail(cx).read(cx).can_go_back() {
+                    back(cx);
+                } else {
+                    return;
+                }
+                cx.stop_propagation();
+            },
+        ));
         // A closed menu or dialog fades out here, over everything else in the window.
         let root = root.child(ui::lingers());
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]

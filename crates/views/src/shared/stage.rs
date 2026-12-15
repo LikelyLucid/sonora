@@ -102,6 +102,7 @@ impl RenderOnce for Stage {
             } => Some(
                 div()
                     .absolute()
+                    .when(cfg!(target_os = "android"), |banner| banner.opacity(0.45))
                     .top(scrolled - inset)
                     .left(-sides.left)
                     .right(-sides.right)

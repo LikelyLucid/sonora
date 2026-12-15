@@ -7,25 +7,26 @@ rebuild. The Android entry point still owns startup, provider registration, path
 and defaults, so changes to desktop startup need separate review.
 
 The vendored [GPUI backend](gpui-mobile/PATCH.md) connects the native Android
-activity to Sonora's GPUI fork. The root respects system insets. Android uses
-smaller page margins and covers, less space above collection headers and a taller
-toolbar. First launch selects Songs, dark mode and **Compact, no art**. Change
-row style in **Settings → Appearance → Row height**.
+activity to Sonora's GPUI fork. The root respects system insets. Android keeps the desktop
+toolbar and column headers out of the song list. Open **More** for settings,
+account and page tools. First launch selects Songs, dark mode and **Compact,
+no art**. Change row style in **More → Settings → Appearance → Row height**.
 
 ## Touch and window sizes
 
-Tap a song once to play it. Swiping the table scrolls it. Track rows have at
-least 48 dp of height, including in Compact, no art. A mouse keeps the desktop
-selection and double-click behavior.
+Tap a song to play it or hold it for track actions. Swipe vertically to scroll.
+Tap the heart at the right edge to change a favourite without starting playback.
+A mouse keeps the desktop selection and double-click behavior.
 
-Compact track lists put title and artist on one line beside the duration.
-The sliders menu still offers sorting and filtering on the underlying fields.
-Album and playlist pages put their controls below the cover and metadata.
+Artwork rows show the artist and duration under the title. **Compact, no art**
+keeps the title and artist on one line. Track rows are at least 48 dp tall.
+Playlist actions sit under the cover and metadata. Open the playlist ellipsis
+menu for downloads.
 
-On narrow windows, use Home, Search and Library along the bottom. Tap Library
-again from a library page to open the drawer. Tap the mini-player cover to
-expand the shared fullscreen player. Back returns to the list. From 600 dp
-the desktop sidebar can appear as a rail.
+On narrow windows, tap Library once to open the drawer. Tap the mini-player
+cover to expand the shared fullscreen player. Back returns to the list.
+From 600 dp the desktop sidebar can appear as a rail with More under the
+ellipsis. Close Now Playing with the × and reopen it from the mini-player.
 
 With at least 800 × 460 dp available, Now Playing sits beside the library.
 It uses the desktop artwork, favorite button, timeline and transport. AndroidX

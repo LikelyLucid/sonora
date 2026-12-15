@@ -1000,6 +1000,9 @@ impl RenderOnce for Menu {
                 .gap_3()
                 .px_3()
                 .when_else(detailed, |this| this.py_2(), |this| this.py_1())
+                .when(cfg!(target_os = "android"), |row| {
+                    row.min_h(gpui::px(44.)).flex_none()
+                })
                 .rounded(tucked)
                 .role(gpui::accesskit::Role::MenuItem)
                 .aria_label(label.clone())
@@ -1544,4 +1547,17 @@ fn step(
 pub(crate) fn menu_open(cx: &App) -> bool {
     cx.try_global::<Escape>()
         .is_some_and(|escape| escape.0.borrow().is_some())
+}
+
+/// Consume Android Back before the activity falls through to system navigation.
+#[cfg(target_os = "android")]
+pub fn dismiss_menu(window: &mut Window, cx: &mut App) -> bool {
+    let Some(close) = cx
+        .try_global::<Escape>()
+        .and_then(|escape| escape.0.borrow_mut().take())
+    else {
+        return false;
+    };
+    close(&(), window, cx);
+    true
 }

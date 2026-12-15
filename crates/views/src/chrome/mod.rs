@@ -1,3 +1,6 @@
+#[cfg(target_os = "android")]
+gpui::actions!(mobile, [ToggleTools]);
+
 mod aside;
 pub(crate) mod comments;
 mod downloads;

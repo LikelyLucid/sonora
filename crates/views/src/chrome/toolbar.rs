@@ -196,6 +196,8 @@ impl Toolbar {
 
 impl Render for Toolbar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let phone = cfg!(target_os = "android")
+            && window.fully_visible_bounds().size.width < gpui::px(600.);
         let tools = match self.tools.as_ref() {
             Some(tools) => tools(cx),
             None => Vec::new(),
@@ -257,6 +259,7 @@ impl Render for Toolbar {
                         walk(window, cx, |list, _, cx| list.activate(cx));
                     })
             })
+            .when(phone, |bar| bar.w_full().justify_start())
             .children(tools)
             .when(self.apply.is_some(), |this| {
                 this.children(field.flatten()).child(
@@ -271,6 +274,9 @@ impl Render for Toolbar {
                         })
                         .small()
                         .ghost()
+                        .when(phone && !self.open, |button| {
+                            button.label(i18n::t!("common-search"))
+                        })
                         .aria_expanded(self.open)
                         .on_click(cx.listener(|this, _, window, cx| this.toggle(window, cx))),
                 )

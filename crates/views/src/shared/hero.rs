@@ -571,6 +571,10 @@ impl RenderOnce for PageHero {
             .min_w_0()
             .when(!self.inline, |column| column.min_h(art))
             .justify_end()
+            .when(
+                self.actions_below && cfg!(target_os = "android"),
+                |column| column.justify_center(),
+            )
             .gap_2()
             .line_height(relative(LEADING))
             .children(self.eyebrow.filter(|_| !self.inline).map(|eyebrow| {

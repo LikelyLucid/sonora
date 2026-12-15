@@ -356,6 +356,33 @@ impl SidebarLeft {
             false => {}
         }
         rows.extend(library);
+        #[cfg(target_os = "android")]
+        if !self.overlays() {
+            let theme = *cx.theme();
+            let more = if folded {
+                nav_icon(
+                    "more-tools",
+                    "common-more",
+                    "icons/ellipsis.svg",
+                    theme.muted_foreground,
+                    theme.muted,
+                )
+            } else {
+                crate::shared::nav::nav_row(
+                    "more-tools",
+                    "common-more",
+                    theme.muted_foreground,
+                    theme.muted,
+                )
+                .icon("icons/ellipsis.svg")
+            };
+            rows.push(
+                more.on_click(|_, window, cx| {
+                    window.dispatch_action(Box::new(super::ToggleTools), cx)
+                })
+                .into_any_element(),
+            );
+        }
         if some_library && !folded {
             rows.push(self.gap(cx));
         }

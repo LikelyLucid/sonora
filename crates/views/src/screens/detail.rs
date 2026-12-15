@@ -575,7 +575,9 @@ impl DetailView {
             false => (None, Some(shuffle.shuffle_item(cx))),
         };
         let library = self.library_button(cx).filter(|_| fits());
-        let download = self.download_button(cx).filter(|_| fits());
+        let download = self
+            .download_button(cx)
+            .filter(|_| (!cfg!(target_os = "android") || menu.is_none()) && fits());
         let overflow = menu.map(|menu| {
             Picker::icon("detail-overflow", &self.popovers, "icons/ellipsis.svg")
                 .tooltip("common-more")
@@ -643,7 +645,7 @@ impl DetailView {
             .cover_preview(header.and_then(|header| header.cover_preview.clone()))
             .cover_away(self.cover_viewer.read(cx).is_open())
             .when_some(view_cover, |hero, on_cover| hero.on_cover_click(on_cover))
-            .eyebrow(eyebrow)
+            .when(!cfg!(target_os = "android"), |hero| hero.eyebrow(eyebrow))
             .meta(strip)
             .actions(actions)
             .drag_start(move |event, window, cx| {

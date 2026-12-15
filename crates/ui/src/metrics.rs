@@ -193,7 +193,11 @@ impl Metrics {
         Self {
             row,
             table_row: table(42.),
-            table_stack: table(47.),
+            table_stack: if touch {
+                table(47.).max(px(64.)).max(px(text * 3.6))
+            } else {
+                table(47.)
+            },
             table_thumb: zoom(36.),
             stacks: rows.stacks(),
             table_art: rows.shows_art(),
