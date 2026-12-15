@@ -2,6 +2,13 @@ plugins {
     id("com.android.application")
 }
 
+val gpuiJava by tasks.registering(Sync::class) {
+    from("../gpui-mobile/src/android/java") {
+        include("**/GpuiInputActivity.java", "**/GpuiPlatformView.java")
+    }
+    into(layout.buildDirectory.dir("generated/gpuiJava"))
+}
+
 android {
     namespace = "dev.sonora.android"
     compileSdk = 34
@@ -36,6 +43,7 @@ android {
 
     sourceSets {
         getByName("main") {
+            java.setSrcDirs(listOf(layout.buildDirectory.dir("generated/gpuiJava")))
             jniLibs.srcDirs("src/main/jniLibs")
         }
     }
@@ -70,3 +78,5 @@ dependencies {
     implementation("org.rustls:rustls-platform-verifier:$verifierVersion")
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.1.21")
 }
+
+tasks.named("preBuild") { dependsOn(gpuiJava) }
