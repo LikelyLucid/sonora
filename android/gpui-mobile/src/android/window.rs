@@ -1638,7 +1638,8 @@ impl PlatformWindow for AndroidPlatformWindow {
 
         // Preserve raw contacts so GPUI can arbitrate long presses, claimed
         // control drags and ordinary pans, including hover suppression and inertia.
-        // `FlingGuard` keeps a contact that stops a fling from inheriting its axis.
+        // The pinned GPUI recognizer picks a fresh axis when catching a fling.
+        // A synthetic down/cancel here would turn a tap to stop into a row click.
         {
             let cb = Arc::clone(&input_cb);
             let window = Arc::downgrade(&self.window);
@@ -1649,7 +1650,6 @@ impl PlatformWindow for AndroidPlatformWindow {
                 id
             };
             let mut active_touches = HashMap::new();
-            let mut fling_guard = crate::fling_guard::FlingGuard::new();
             self.window.on_touch(move |touch| {
                 let phase = match touch.action {
                     0 => gpui::TouchPhase::Started,
@@ -1681,9 +1681,7 @@ impl PlatformWindow for AndroidPlatformWindow {
                     force: None,
                 };
                 let mut cb = cb.lock();
-                fling_guard.relay(event, &mut next_touch_id, |event| {
-                    cb(gpui::PlatformInput::Touch(event));
-                });
+                cb(gpui::PlatformInput::Touch(event));
                 if matches!(phase, gpui::TouchPhase::Ended | gpui::TouchPhase::Cancelled) {
                     active_touches.remove(&touch.id);
                 }

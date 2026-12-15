@@ -96,3 +96,15 @@ disable the player. The overlay permission can also be revoked in Settings.
 The pill uses an Android application overlay below the status bar. ColorOS
 controls the system Live Alerts area. This build does not register as an
 OPPO Live Alerts provider. Some apps and secure screens suppress overlays.
+
+## Touch playback
+
+Swipe left or right on the mini-player, full-screen artwork or wide-screen
+Now Playing cover to skip forward or go back. Swipe up on the mini-player
+to expand and down on full-screen artwork to return. Short drags spring
+back without changing tracks. Compact song rows stay text-only.
+
+On wide screens, close Now Playing with the X. The mini-player replaces it
+and its rightmost panel button restores it. This choice lasts through size
+changes during the current app session. The shared desktop HTTP client
+loads and caches artwork, including thumbnails for Android's media session.

@@ -73,6 +73,8 @@ mod wallpaper;
 mod waves;
 
 pub use arrow_ring::ArrowRing;
+#[cfg(target_os = "android")]
+pub use artwork::media_artwork;
 pub use artwork::{
     Artwork, Avatar, PREFETCH_REACH, Prefetch, artwork_usage, clear_artwork_cache, cover_palette,
     marked, prefetch, prefetching, set_artwork_variants,

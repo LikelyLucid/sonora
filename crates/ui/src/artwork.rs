@@ -183,6 +183,30 @@ struct Decoded {
     palette: CoverPalette,
 }
 
+/// Encoded artwork for a native surface, using the same CDN variants and cache as GPUI.
+#[cfg(target_os = "android")]
+pub fn media_artwork(
+    url: &str,
+    cx: &App,
+) -> impl Future<Output = Result<Vec<u8>, ImageCacheError>> + Send + 'static {
+    artwork_bytes(resource(url.to_owned()), 300, cx)
+}
+
+fn artwork_bytes(
+    resource: Resource,
+    edge: u32,
+    cx: &App,
+) -> impl Future<Output = Result<Vec<u8>, ImageCacheError>> + Send + 'static {
+    let variant = match &resource {
+        Resource::Uri(uri) if edge > 0 && edge & WIDE == 0 => cx
+            .try_global::<ArtworkVariants>()
+            .and_then(|variants| (variants.0)(uri.as_ref(), edge))
+            .filter(|variant| variant != uri.as_ref()),
+        _ => None,
+    };
+    fetch(resource, variant, cx)
+}
+
 impl Asset for ArtworkAssetLoader {
     type Source = ArtworkSource;
     type Output = Result<Decoded, ImageCacheError>;
@@ -192,14 +216,7 @@ impl Asset for ArtworkAssetLoader {
         cx: &mut App,
     ) -> impl std::future::Future<Output = Self::Output> + Send + 'static {
         let svg_renderer = cx.svg_renderer();
-        let variant = match &source.resource {
-            Resource::Uri(uri) if source.edge > 0 && source.edge & WIDE == 0 => cx
-                .try_global::<ArtworkVariants>()
-                .and_then(|variants| (variants.0)(uri.as_ref(), source.edge))
-                .filter(|variant| variant != uri.as_ref()),
-            _ => None,
-        };
-        let bytes = fetch(source.resource, variant, cx);
+        let bytes = artwork_bytes(source.resource, source.edge, cx);
 
         async move {
             let bytes = bytes.await?;

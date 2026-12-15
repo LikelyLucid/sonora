@@ -34,7 +34,11 @@ const GAP: Pixels = px(6.);
 /// A large button's side padding and the space between its icon and its label.
 const LARGE_INSET: Pixels = px(16.);
 const LARGE_GAP: Pixels = px(8.);
-const ICON: Pixels = px(16.);
+const ICON: Pixels = if cfg!(target_os = "android") {
+    px(22.)
+} else {
+    px(16.)
+};
 const BORDER: Pixels = px(1.);
 /// How small a swapped icon starts as it pops in.
 const POP_FROM: f32 = 0.6;

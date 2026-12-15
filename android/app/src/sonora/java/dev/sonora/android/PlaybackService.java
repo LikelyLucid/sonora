@@ -2,6 +2,8 @@ package dev.sonora.android;
 
 import android.app.*;
 import android.content.*;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.media.*;
 import android.media.session.*;
 import android.net.Uri;
@@ -22,6 +24,30 @@ public final class PlaybackService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable expire = () -> stopSelf();
     private MediaSession session;
+    private static long coverGeneration;
+    private static Bitmap cover;
+    private long metadataGeneration;
+    private MediaMetadata.Builder metadata;
+
+    // Called on a Rust worker. Decode a bounded thumbnail off the UI thread.
+    public static void artwork(long generation, byte[] bytes) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+        int edge = Math.max(options.outWidth, options.outHeight);
+        if (edge <= 0) return;
+        options.inJustDecodeBounds = false;
+        options.inSampleSize = 1;
+        while (edge / options.inSampleSize > 512) options.inSampleSize *= 2;
+        Bitmap image = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+        if (image == null) return;
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (generation != coverGeneration) return;
+            cover = image;
+            if (current != null && current.metadata != null && current.metadataGeneration == generation)
+                current.session.setMetadata(current.metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, image).build());
+        });
+    }
     private PendingIntent open;
     private AudioFocusRequest focus;
     private AudioManager audio;
@@ -77,9 +103,14 @@ public final class PlaybackService extends Service {
     }
 
     public static void publish(Activity activity, String title, String artist,
-                               long position, long duration, boolean playing) {
+                               long position, long duration, boolean playing, long generation) {
         activity.runOnUiThread(() -> {
+            if (generation != coverGeneration) {
+                coverGeneration = generation;
+                cover = null;
+            }
             Intent update = new Intent(activity, PlaybackService.class)
+                .putExtra("generation", generation)
                 .putExtra("title", title).putExtra("artist", artist).putExtra("position", position)
                 .putExtra("duration", duration).putExtra("playing", playing);
             latest = update;
@@ -156,10 +187,14 @@ public final class PlaybackService extends Service {
         boolean playing = intent.getBooleanExtra("playing", false);
         long duration = intent.getLongExtra("duration", 0);
         if (title == null || (title.isEmpty() && !playing)) { stopSelf(); return; }
-        session.setMetadata(new MediaMetadata.Builder()
+        metadataGeneration = intent.getLongExtra("generation", 0);
+        metadata = new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
-            .putLong(MediaMetadata.METADATA_KEY_DURATION, duration).build());
+            .putLong(MediaMetadata.METADATA_KEY_DURATION, duration);
+        if (metadataGeneration == coverGeneration && cover != null)
+            metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, cover);
+        session.setMetadata(metadata.build());
         session.setPlaybackState(new PlaybackState.Builder()
             .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE
                 | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS

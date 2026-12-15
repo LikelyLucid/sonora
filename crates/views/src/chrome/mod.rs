@@ -7,6 +7,16 @@ mod notice;
 mod output_picker;
 pub(crate) mod panels;
 mod player_bar;
+#[cfg(target_os = "android")]
+pub(crate) mod player_swipe;
+
+// The Android host has one GPUI window. Keep the user's choice across
+// resizes, independently of whether the current display can fit two panes.
+#[cfg(target_os = "android")]
+thread_local! {
+    static PANE_AVAILABLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static PANE_HIDDEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 mod session;
 mod sessions_button;
 mod sheet;
@@ -535,7 +545,36 @@ impl Chrome {
 
     /// Reserve room for the shared player only when both panes fit.
     #[cfg(target_os = "android")]
+    pub fn set_pane_available(available: bool) {
+        PANE_AVAILABLE.set(available);
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn can_restore_pane() -> bool {
+        PANE_AVAILABLE.get() && Self::pane_hidden()
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn pane_hidden() -> bool {
+        PANE_HIDDEN.get()
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn set_pane_hidden(hidden: bool, window: &mut Window) {
+        PANE_HIDDEN.set(hidden);
+        window.refresh();
+    }
+
+    #[cfg(target_os = "android")]
     pub fn player_pane(window: &Window) -> Pixels {
+        if Self::pane_hidden() {
+            return Pixels::ZERO;
+        }
+        Self::pane_width(window)
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn pane_width(window: &Window) -> Pixels {
         let size = window.fully_visible_bounds().size;
         if size.width >= gpui::px(800.) && size.height >= gpui::px(460.) {
             (size.width * 0.34).min(gpui::px(440.))

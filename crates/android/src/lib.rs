@@ -7,6 +7,10 @@
 
 #[cfg(target_os = "android")]
 mod assets;
+// Use the desktop image loader, including its shared requests and disk cache.
+#[cfg(target_os = "android")]
+#[path = "../../sonora/src/http.rs"]
+mod http;
 #[cfg(target_os = "android")]
 mod system;
 
@@ -82,20 +86,21 @@ mod android {
             return;
         };
 
+        let io = match state::Io::new() {
+            Ok(io) => io,
+            Err(error) => {
+                log::error!("android: cannot start runtime: {error:#}");
+                return;
+            }
+        };
         Application::with_platform(shared.into_rc())
+            .with_http_client(Arc::new(crate::http::Client::new(io.handle())))
             .with_assets(Assets)
             .run(move |cx| {
                 if let Err(error) = Assets.load_fonts(cx) {
                     log::error!("android: cannot load bundled fonts: {error:#}");
                 }
 
-                let io = match state::Io::new() {
-                    Ok(io) => io,
-                    Err(error) => {
-                        log::error!("android: cannot start runtime: {error:#}");
-                        return;
-                    }
-                };
                 // Preserve the library and queue of existing installs while account
                 // grants use the internal XDG data directory.
                 let database = storage::Database::at(home.join(".local/share/sonora/state.sqlite"));

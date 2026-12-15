@@ -1424,7 +1424,7 @@ impl Root {
             .flex()
             .w_full()
             .flex_none()
-            .h(px(60.))
+            .h(px(66.))
             .items_center()
             .bg(theme.background)
             .children(
@@ -1459,13 +1459,13 @@ impl Root {
                         .child(
                             svg()
                                 .path(icons::path(icon))
-                                .size(px(21.))
+                                .size(px(26.))
                                 .flex_none()
                                 .text_color(ink),
                         )
                         .child(
                             ui::Label::new(name)
-                                .text_size(theme.text(ui::Text::Tiny))
+                                .text_size(theme.text(ui::Text::Small))
                                 .max_w_full()
                                 .truncate(),
                         )
@@ -2007,7 +2007,7 @@ impl Render for Root {
         #[cfg(target_os = "android")]
         let root = {
             let safe = window.insets().effective();
-            let width = crate::chrome::Chrome::player_pane(window);
+            let width = crate::chrome::Chrome::pane_width(window);
             let visible = window.fully_visible_bounds();
             let bounds = self.companion.as_ref().and_then(|pane| {
                 (pane.read(cx).bounds)()
@@ -2023,6 +2023,8 @@ impl Render for Root {
                         })
                     })
             });
+            crate::chrome::Chrome::set_pane_available(bounds.is_some());
+            let bounds = bounds.filter(|_| !crate::chrome::Chrome::pane_hidden());
             let pane =
                 bounds.filter(|_| !self.signing_in && matches!(self.view, RootView::Workspace));
             let separate = bounds.is_some();
@@ -2064,6 +2066,7 @@ impl Render for Root {
 
 #[cfg(target_os = "android")]
 struct Companion {
+    swipe: crate::chrome::player_swipe::PlayerSwipe,
     rect: Option<[f32; 4]>,
     timeline: Entity<crate::chrome::Timeline>,
     bounds: fn() -> Option<[f32; 4]>,
@@ -2085,6 +2088,7 @@ impl Root {
             })
             .detach();
             Companion {
+                swipe: Default::default(),
                 rect: None,
                 timeline: cx.new(|cx| crate::chrome::Timeline::new(self.playback.clone(), cx)),
                 bounds,
@@ -2097,7 +2101,7 @@ impl Root {
 
 #[cfg(target_os = "android")]
 impl Render for Companion {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         use gpui::px;
         use ui::{Artwork, Label};
         let Some([x, y, r, b]) = self.rect else {
@@ -2128,14 +2132,49 @@ impl Render for Companion {
                     .items_center()
                     .w_full()
                     .justify_between()
-                    .child(Label::new(i18n::t!("queue-now-playing")))
-                    .child(crate::shared::transport::LikeButton::new(
-                        track.as_ref(),
-                        &self.playback,
-                        cx,
+                    .child(
+                        Label::new(i18n::t!("queue-now-playing"))
+                            .min_w_0()
+                            .truncate(),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .child(crate::shared::transport::LikeButton::new(
+                                track.as_ref(),
+                                &self.playback,
+                                cx,
+                            ))
+                            .child(
+                                ui::Button::new("close-companion")
+                                    .ghost()
+                                    .small()
+                                    .icon("icons/x.svg")
+                                    .tooltip("common-dismiss")
+                                    .on_click(|_, window, _| {
+                                        crate::chrome::Chrome::set_pane_hidden(true, window)
+                                    }),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .id("pane-cover")
+                    .size(side)
+                    .on_scroll(cx.listener(|this, event, window, cx| {
+                        this.swipe.follow(
+                            event,
+                            crate::chrome::player_swipe::Surface::Pane,
+                            &this.playback,
+                            window,
+                            cx,
+                        )
+                    }))
+                    .child(div().layer_translate(self.swipe.offset(window, cx)).child(
+                        Artwork::new(track.as_ref().and_then(|t| t.cover.clone())).size(side),
                     )),
             )
-            .child(Artwork::new(track.as_ref().and_then(|t| t.cover.clone())).size(side))
             .child(
                 Label::new(
                     track

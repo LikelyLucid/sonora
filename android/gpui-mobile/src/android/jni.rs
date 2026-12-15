@@ -464,10 +464,21 @@ fn process_input_events(app: &AndroidApp) {
 
     match app.input_events_iter() {
         Ok(mut iter) => {
+            // GPUI timestamps samples at dispatch. Replaying a backlog of moves
+            // in microseconds exaggerates fling speed and repeats hit testing.
+            // Keep the latest absolute point per single-finger input batch.
+            let mut pending_move = None;
             loop {
                 let read_input = iter.next(|event| {
                     use android_activity::input::{InputEvent, MotionAction};
 
+                    let single_move = matches!(&event, InputEvent::MotionEvent(motion)
+                        if matches!(motion.action(), MotionAction::Move) && motion.pointer_count() == 1);
+                    if !single_move {
+                        if let Some(point) = pending_move.take() {
+                            win.handle_touch(point);
+                        }
+                    }
                     match event {
                         InputEvent::MotionEvent(motion_event) => {
                             let action = motion_event.action();
@@ -557,7 +568,11 @@ fn process_input_events(app: &AndroidApp) {
                                     touch.id, touch.x, touch.y, touch.action,
                                 );
 
-                                win.handle_touch(touch);
+                                if single_move {
+                                    pending_move = Some(touch);
+                                } else {
+                                    win.handle_touch(touch);
+                                }
                             }
 
                             android_activity::InputStatus::Handled
@@ -613,6 +628,9 @@ fn process_input_events(app: &AndroidApp) {
                 });
 
                 if !read_input {
+                    if let Some(point) = pending_move.take() {
+                        win.handle_touch(point);
+                    }
                     break;
                 }
             }

@@ -106,6 +106,9 @@ pub fn install(cx: &mut App) {
     // Android extrapolates the playhead from its timestamp. Republish on state
     // changes and seeks, without starting a service on every audio tick.
     let mut last = None;
+    let mut previous_cover = None;
+    let mut artwork_task = None;
+    let mut generation = 0_i64;
     cx.observe(&playback, move |player, cx| {
         let player = player.read(cx);
         let track = player.track();
@@ -115,6 +118,7 @@ pub fn install(cx: &mut App) {
             (
                 t.id.clone(),
                 t.artists.clone(),
+                t.cover.clone(),
                 playing,
                 total,
                 player.seeks(),
@@ -128,6 +132,12 @@ pub fn install(cx: &mut App) {
             return;
         }
         last = key;
+        let cover = track.and_then(|t| t.cover.clone());
+        let changed = cover != previous_cover;
+        if changed {
+            generation += 1;
+            previous_cover = cover.clone();
+        }
         let (title, artist) = track
             .map(|t| (t.name.as_str(), t.artists.as_ref()))
             .unwrap_or_default();
@@ -139,7 +149,7 @@ pub fn install(cx: &mut App) {
             env.call_static_method(
                 class,
                 jni::jni_str!("publish"),
-                jni::jni_sig!("(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;JJZ)V"),
+                jni::jni_sig!("(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;JJZJ)V"),
                 &[
                     JValue::Object(&activity),
                     JValue::Object(&title),
@@ -147,6 +157,7 @@ pub fn install(cx: &mut App) {
                     JValue::Long(position.as_millis() as i64),
                     JValue::Long(total.as_millis() as i64),
                     JValue::Bool(playing),
+                    JValue::Long(generation),
                 ],
             )
             .map_err(|e| e.to_string())?;
@@ -155,6 +166,38 @@ pub fn install(cx: &mut App) {
         .is_err()
         {
             log::warn!("Could not publish Android playback state");
+        }
+        if changed {
+            // Drop the previous task on skip. Java also rejects a late result
+            // that was already queued on its main thread.
+            drop(artwork_task.take());
+            if let Some(url) = cover {
+                let bytes = ui::media_artwork(&url, cx);
+                artwork_task = Some(cx.background_executor().spawn(async move {
+                    let Ok(bytes) = bytes.await else { return };
+                    if bytes.len() > 8 * 1024 * 1024 {
+                        return;
+                    }
+                    if bridge::with_env(|env| {
+                        let class = bridge::find_app_class(env, CLASS)?;
+                        let data = env
+                            .byte_array_from_slice(&bytes)
+                            .map_err(|e| e.to_string())?;
+                        env.call_static_method(
+                            class,
+                            jni::jni_str!("artwork"),
+                            jni::jni_sig!("(J[B)V"),
+                            &[JValue::Long(generation), JValue::Object(&data)],
+                        )
+                        .map_err(|e| e.to_string())?;
+                        Ok(())
+                    })
+                    .is_err()
+                    {
+                        log::warn!("Could not publish Android cover");
+                    }
+                }));
+            }
         }
     })
     .detach();

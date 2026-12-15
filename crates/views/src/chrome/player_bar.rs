@@ -123,6 +123,8 @@ pub(crate) struct BarParts {
 }
 
 pub(crate) struct PlayerBar {
+    #[cfg(target_os = "android")]
+    swipe: crate::chrome::player_swipe::PlayerSwipe,
     playback: Entity<Playback>,
     settings: Entity<AppSettings>,
     track_menu: ItemMenu,
@@ -206,6 +208,8 @@ impl PlayerBar {
         .detach();
 
         Self {
+            #[cfg(target_os = "android")]
+            swipe: Default::default(),
             playback,
             settings,
             track_menu: ItemMenu::new(playlist_scrollbar, cx),
@@ -1054,8 +1058,36 @@ impl Render for PlayerBar {
             let track = self.playback.read(cx).shown_track(cx);
             let (at, total) = self.playback.read(cx).shown_time(cx);
             let progress = crate::shared::seek::fraction(at, total);
-            return div()
-                .id("mobile-player")
+            let bar = div().id("mobile-player");
+            #[cfg(target_os = "android")]
+            let bar = bar.on_scroll(cx.listener(|this, event, window, cx| {
+                this.swipe.follow(
+                    event,
+                    crate::chrome::player_swipe::Surface::Mini,
+                    &this.playback,
+                    window,
+                    cx,
+                );
+            }));
+            let details = div().id("expand-player");
+            #[cfg(target_os = "android")]
+            let details = details.layer_translate(self.swipe.offset(window, cx));
+            let controls = div()
+                .flex()
+                .items_center()
+                .child(Transport::new(&self.playback).mini());
+            #[cfg(target_os = "android")]
+            let controls = controls.when(Chrome::can_restore_pane(), |controls| {
+                controls.child(
+                    Button::new("restore-companion")
+                        .ghost()
+                        .small()
+                        .icon("icons/panel-right-open.svg")
+                        .tooltip("queue-now-playing")
+                        .on_click(|_, window, _| Chrome::set_pane_hidden(false, window)),
+                )
+            });
+            return bar
                 .role(Role::Toolbar)
                 .aria_label(t!("settings-page-player-bar"))
                 .w_full()
@@ -1071,6 +1103,7 @@ impl Render for PlayerBar {
                         .size_full()
                         .px_2()
                         .rounded(theme.radius * 1.25)
+                        .overflow_hidden()
                         .bg(theme.muted)
                         .child(
                             div()
@@ -1079,8 +1112,7 @@ impl Render for PlayerBar {
                                 .items_center()
                                 .gap_1()
                                 .child(
-                                    div()
-                                        .id("expand-player")
+                                    details
                                         .role(Role::Button)
                                         .aria_label(t!("queue-now-playing"))
                                         .flex()
@@ -1105,7 +1137,7 @@ impl Render for PlayerBar {
                                             window.dispatch_action(Box::new(ToggleFullscreen), cx)
                                         }),
                                 )
-                                .child(Transport::new(&self.playback).mini()),
+                                .child(controls),
                         )
                         .child(
                             div()

@@ -336,7 +336,7 @@ impl Render for Workspace {
         let show_player = !cfg!(target_os = "android")
             || Sonora::global(cx).playback.read(cx).has_shown_track(cx);
         #[cfg(target_os = "android")]
-        let show_player = show_player && !self.separate_player;
+        let show_player = (show_player || Chrome::can_restore_pane()) && !self.separate_player;
         let bar_height = if show_player {
             PlayerBar::height(window, cx)
         } else {

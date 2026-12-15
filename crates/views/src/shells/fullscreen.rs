@@ -119,6 +119,8 @@ const SPRING_REST: f32 = 0.001;
 const SPRING_STALL: Duration = Duration::from_millis(64);
 
 pub struct FullscreenView {
+    #[cfg(target_os = "android")]
+    swipe: crate::chrome::player_swipe::PlayerSwipe,
     playback: Entity<Playback>,
     cover: Entity<Cover>,
     settings: Entity<AppSettings>,
@@ -282,6 +284,8 @@ impl FullscreenView {
         let playlist_scrollbar = cx.new(|_| Scrollbar::inset().watching(me));
 
         Self {
+            #[cfg(target_os = "android")]
+            swipe: Default::default(),
             playback,
             cover,
             settings,
@@ -641,6 +645,7 @@ impl FullscreenView {
 
     fn artwork(
         &mut self,
+        _window: &mut Window,
         layout_side: Pixels,
         raster_side: Pixels,
         presented_side: Pixels,
@@ -700,8 +705,20 @@ impl FullscreenView {
             true => 1.,
             false => ShellSwap::global(cx).fade,
         };
-        let cover = div()
-            .id("fullscreen-artwork")
+        let cover = div().id("fullscreen-artwork");
+        #[cfg(target_os = "android")]
+        let cover = cover
+            .layer_translate(self.swipe.offset(_window, cx))
+            .on_scroll(cx.listener(|this, event, window, cx| {
+                this.swipe.follow(
+                    event,
+                    crate::chrome::player_swipe::Surface::Full,
+                    &this.playback,
+                    window,
+                    cx,
+                );
+            }));
+        let cover = cover
             .when(fade < 1., |this| this.opacity(fade))
             .relative()
             .size(layout_side)
@@ -1989,7 +2006,7 @@ impl Render for FullscreenView {
                         // A split column carries the pill in its dock, and its cover
                         // holds still while the panel beside it enters.
                         .when(!split, |this| this.entering(switching))
-                        .child(self.artwork(side, raster_side, presented_side, narrow, cx))
+                        .child(self.artwork(window, side, raster_side, presented_side, narrow, cx))
                         // The title and artist travel with the cover when a panel
                         // comes or goes. Below `Room::Wide` the bar along the bottom carries
                         // them, and an empty line under the cover only marks where the
