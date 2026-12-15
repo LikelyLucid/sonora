@@ -42,6 +42,8 @@ rustls.workspace = true
 # rquickjs-sys does not ship Android bindings; generate them with bindgen.
 rquickjs-sys = { version = "=0.12.2", features = ["bindgen"] }
 
+jni = "0.22"
+rustls-platform-verifier.workspace = true
 android-activity = { version = "0.6.1", features = ["native-activity"] }
 android_logger = "0.15"
 # The Android platform backend, vendored and patched for Sonora's GPUI fork.

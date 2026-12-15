@@ -226,6 +226,19 @@ mod android {
     }
 }
 
+// NativeActivity starts the Rust thread in super.onCreate. Install the system trust
+// manager first, using the application context so activity recreation is safe.
+#[cfg(target_os = "android")]
+#[jni::jni_mangle("dev.gpui.mobile.GpuiInputActivity")]
+pub fn init<'a>(
+    mut env: jni::EnvUnowned<'a>,
+    _class: jni::objects::JClass<'a>,
+    context: jni::objects::JObject<'a>,
+) {
+    env.with_env(|env| rustls_platform_verifier::android::init_with_env(env, context))
+        .resolve::<jni::errors::ThrowRuntimeExAndDefault>();
+}
+
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: android_activity::AndroidApp) {

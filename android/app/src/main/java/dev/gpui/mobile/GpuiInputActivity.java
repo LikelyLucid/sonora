@@ -41,6 +41,7 @@ public class GpuiInputActivity extends NativeActivity {
         } catch (PackageManager.NameNotFoundException error) {
             throw new IllegalStateException(error);
         }
+        init(getApplicationContext());
         super.onCreate(state);
         AccessibilityManager manager = (AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
         if (manager != null) manager.addAccessibilityStateChangeListener(a11yListener);
@@ -259,6 +260,7 @@ public class GpuiInputActivity extends NativeActivity {
         }
     }
 
+    private static native void init(android.content.Context context);
     private static native void nativeIme(long session, int kind, String text, int start, int end);
 
     private static native void nativeA11yClients(boolean connected);
